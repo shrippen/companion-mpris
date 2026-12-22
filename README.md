@@ -12,6 +12,10 @@ it talks to MPRIS directly via [`dbus-next`](https://www.npmjs.com/package/dbus-
 - **Stop**
 - **Next track**
 - **Previous track**
+- **Seek** - forward or back by a number of seconds
+- **Set volume**, **Change volume** - in percent; Change volume suits a dial
+- **Shuffle** - toggle, on, off
+- **Repeat** - next mode, off, playlist, track
 
 Every action has a "Player" dropdown. It defaults to **Auto**, which picks the
 player that started playing last. When it pauses, Auto moves to another one that
@@ -24,17 +28,22 @@ button does nothing; no other player takes its place.
 
 - **Playback status** - colors the button based on whether the selected player
   is in a given state (Playing / Paused / Stopped).
+- **Shuffle**, **Repeat** - color the button while the player shuffles or repeats.
 
 ## Variables
 
 - `player_name` - name of the currently active player
 - `playback_status` - Playing / Paused / Stopped
 - `track_title`, `track_artist`, `track_album`
+- `volume` (percent), `shuffle` (On / Off), `loop` (None / Playlist / Track); empty
+  if the player does not offer it
 
 ## Presets
 
 The module ships ready-made presets under the **"MPRIS Transport Controls"**
 category: Play/Pause (with live feedback), Previous, Next, Stop, Play, Pause.
+**"MPRIS Volume"** has volume buttons and a dial, **"MPRIS Seek, Shuffle, Repeat"**
+the rest.
 Drag them onto a button from the connection's Presets tab.
 
 ## Installation

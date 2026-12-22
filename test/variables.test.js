@@ -19,6 +19,9 @@ test('without a player the texts are empty and the state is Stopped', () => {
 		track_title: '',
 		track_artist: '',
 		track_album: '',
+		volume: '',
+		shuffle: '',
+		loop: '',
 	})
 })
 
@@ -44,5 +47,19 @@ test('missing metadata gives empty texts', () => {
 		track_title: '',
 		track_artist: '',
 		track_album: '',
+		volume: '',
+		shuffle: '',
+		loop: '',
 	})
+})
+
+test('volume, shuffle and repeat are shown, 0 % and Off too', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, 'vlc', 'Playing')
+	Object.assign(manager.getPlayer('vlc'), { volume: 0, shuffle: false, loop: 'Track' })
+
+	const values = computeVariableValues(manager)
+	assert.equal(values.volume, 0)
+	assert.equal(values.shuffle, 'Off')
+	assert.equal(values.loop, 'Track')
 })

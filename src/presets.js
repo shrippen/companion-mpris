@@ -1,4 +1,5 @@
 import { combineRgb } from '@companion-module/base'
+import { Loop, Shuffle } from './mpris.js'
 
 const COLOR_WHITE = combineRgb(255, 255, 255)
 const COLOR_BLACK = combineRgb(0, 0, 0)
@@ -14,7 +15,10 @@ function baseStyle(text) {
 	}
 }
 
-function simpleButton(id, name, text, actionId) {
+const SEEK_STEP_S = 10
+const VOLUME_STEP = 5
+
+function simpleButton(id, name, text, actionId, options = {}) {
 	return {
 		[id]: {
 			type: 'simple',
@@ -22,13 +26,36 @@ function simpleButton(id, name, text, actionId) {
 			style: baseStyle(text),
 			steps: [
 				{
-					down: [{ actionId, options: { player: 'auto' } }],
+					down: [{ actionId, options: { player: 'auto', ...options } }],
 					up: [],
 				},
 			],
 			feedbacks: [],
 		},
 	}
+}
+
+/** A button that lights up while what it switches is on */
+function switchButton(id, name, text, action, feedback) {
+	const [actionId, actionOptions] = action
+	const [feedbackId, feedbackOptions] = feedback
+	const preset = simpleButton(id, name, text, actionId, actionOptions)
+	preset[id].feedbacks = [
+		{
+			feedbackId,
+			options: { player: 'auto', ...feedbackOptions },
+			style: { bgcolor: COLOR_GREEN, color: COLOR_BLACK },
+		},
+	]
+	return preset
+}
+
+/** For a dial: turn changes the volume, press plays or pauses */
+function volumeDial() {
+	const turn = (change) => [{ actionId: 'change_volume', options: { player: 'auto', change } }]
+	const preset = simpleButton('volume_dial', 'Volume dial', 'VOL\n$(mpris:volume) %', 'play_pause')
+	Object.assign(preset.volume_dial.steps[0], { rotate_left: turn(-VOLUME_STEP), rotate_right: turn(VOLUME_STEP) })
+	return preset
 }
 
 function getPresetDefinitions() {
@@ -59,6 +86,19 @@ function getPresetDefinitions() {
 		...simpleButton('stop', 'Stop', 'STOP', 'stop'),
 		...simpleButton('play', 'Play', 'PLAY', 'play'),
 		...simpleButton('pause', 'Pause', 'PAUSE', 'pause'),
+		...simpleButton('seek_back', 'Seek back', `-${SEEK_STEP_S} s`, 'seek', { seconds: -SEEK_STEP_S }),
+		...simpleButton('seek_forward', 'Seek forward', `+${SEEK_STEP_S} s`, 'seek', { seconds: SEEK_STEP_S }),
+		...simpleButton('volume_down', 'Volume down', 'VOL -', 'change_volume', { change: -VOLUME_STEP }),
+		...simpleButton('volume_up', 'Volume up', 'VOL +', 'change_volume', { change: VOLUME_STEP }),
+		...volumeDial(),
+		...switchButton('shuffle', 'Shuffle', 'SHUFFLE', ['shuffle', { mode: Shuffle.TOGGLE }], ['shuffle', {}]),
+		...switchButton(
+			'loop',
+			'Repeat (off, playlist, track)',
+			'REPEAT\n$(mpris:loop)',
+			['loop', { mode: Loop.NEXT_MODE }],
+			['loop', { mode: Loop.PLAYLIST }],
+		),
 	}
 }
 
@@ -68,6 +108,16 @@ function getPresetStructure() {
 			id: 'transport',
 			name: 'MPRIS Transport Controls',
 			definitions: ['play_pause', 'previous', 'next', 'stop', 'play', 'pause'],
+		},
+		{
+			id: 'volume',
+			name: 'MPRIS Volume',
+			definitions: ['volume_down', 'volume_up', 'volume_dial'],
+		},
+		{
+			id: 'playback',
+			name: 'MPRIS Seek, Shuffle, Repeat',
+			definitions: ['seek_back', 'seek_forward', 'shuffle', 'loop'],
 		},
 	]
 }

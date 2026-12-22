@@ -5,7 +5,19 @@ function getVariableDefinitions() {
 		track_title: { name: 'Track title' },
 		track_artist: { name: 'Track artist' },
 		track_album: { name: 'Track album' },
+		volume: { name: 'Volume in percent' },
+		shuffle: { name: 'Shuffle (On / Off)' },
+		loop: { name: 'Repeat (None / Playlist / Track)' },
 	}
+}
+
+/** Empty for a player without shuffle */
+function shuffleText(shuffle) {
+	if (shuffle === null) {
+		return ''
+	}
+
+	return shuffle ? 'On' : 'Off'
 }
 
 /** Computes the variable values from the current "auto"-resolved player */
@@ -20,6 +32,9 @@ function computeVariableValues(mpris) {
 			track_title: '',
 			track_artist: '',
 			track_album: '',
+			volume: '',
+			shuffle: '',
+			loop: '',
 		}
 	}
 
@@ -33,6 +48,9 @@ function computeVariableValues(mpris) {
 		track_title: player.metadata['xesam:title'] || '',
 		track_artist: artist,
 		track_album: player.metadata['xesam:album'] || '',
+		volume: player.volume ?? '',
+		shuffle: shuffleText(player.shuffle),
+		loop: player.loop ?? '',
 	}
 }
 

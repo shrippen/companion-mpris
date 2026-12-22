@@ -34,13 +34,23 @@ Every action and the feedback have a **Player** dropdown.
 - **Stop**
 - **Next track**
 - **Previous track**
+- **Seek**: forward or, with a negative number, back by this many seconds
+- **Set volume**: to a percentage
+- **Change volume**: louder or, with a negative number, quieter; suits a dial
+- **Shuffle**: toggle, on or off
+- **Repeat**: next mode (off, playlist, track) or one of them
 
-A player may ignore commands it does not support.
+A player may ignore commands it does not support. For volume, shuffle and repeat the log then
+says that the player has no such control; browsers often lack them.
 
 ## Feedback
 
 **Playback status**: changes the button style while the selected player is Playing, Paused or
 Stopped. With no player found, the status is Stopped. Default style: black text on green.
+
+**Shuffle**: while the player shuffles.
+
+**Repeat**: while the player repeats the playlist, the track or nothing.
 
 ## Variables
 
@@ -53,6 +63,9 @@ Variables follow the Auto player. `mpris` is the label of the connection; use yo
 | `$(mpris:track_title)` | Track title |
 | `$(mpris:track_artist)` | Track artists, comma-separated |
 | `$(mpris:track_album)` | Album |
+| `$(mpris:volume)` | Volume in percent; empty if the player has none |
+| `$(mpris:shuffle)` | On or Off; empty if the player has none |
+| `$(mpris:loop)` | None, Playlist or Track; empty if the player has none |
 
 Changes show at once; players that do not announce them are checked every 10 seconds. While one
 player hangs, changes of the others take up to 4 seconds.
@@ -60,7 +73,14 @@ player hangs, changes of the others take up to 4 seconds.
 ## Presets
 
 Category **MPRIS Transport Controls**: Play/Pause (green while playing), Previous track,
-Next track, Stop, Play, Pause. All use Auto.
+Next track, Stop, Play, Pause.
+
+Category **MPRIS Volume**: quieter, louder, and a dial (turn: volume, press: Play/Pause).
+
+Category **MPRIS Seek, Shuffle, Repeat**: 10 seconds back and forward, Shuffle (green while on),
+Repeat (green while it repeats the playlist).
+
+All use Auto.
 
 ## Troubleshooting
 

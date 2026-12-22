@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MprisManager } from '../src/mpris.js'
+import { Command, Loop, MprisManager, Shuffle } from '../src/mpris.js'
 import { FakeMprisManager } from '../demo/fakeMpris.js'
 import { setStatus } from './helpers.js'
 
@@ -22,9 +22,22 @@ test('play/pause twice on auto reaches the same player', async () => {
 	setStatus(manager, first.busName, 'Paused')
 	setStatus(manager, second.busName, 'Playing')
 
-	await manager.playPause('auto')
-	await manager.playPause('auto')
+	await manager.sendCommand('auto', Command.PLAY_PAUSE)
+	await manager.sendCommand('auto', Command.PLAY_PAUSE)
 
 	assert.equal(second.status, 'Playing')
 	assert.equal(first.status, 'Paused')
+})
+
+test('volume, shuffle and repeat work on the demo players', async () => {
+	const manager = new FakeMprisManager()
+	const player = manager.getPlayer(manager.resolveBusName('auto'))
+	await manager.sendCommand('auto', Command.SET_VOLUME, 30)
+	await manager.sendCommand('auto', Command.SHUFFLE, Shuffle.TOGGLE)
+	await manager.sendCommand('auto', Command.LOOP, Loop.TRACK)
+	await manager.sendCommand('auto', Command.SEEK, 10)
+
+	assert.equal(player.volume, 30)
+	assert.equal(player.shuffle, true)
+	assert.equal(player.loop, Loop.TRACK)
 })

@@ -1,5 +1,11 @@
 import { combineRgb } from '@companion-module/base'
 import { getPlayerChoices } from './choices.js'
+import { Loop } from './mpris.js'
+
+const ACTIVE_STYLE = {
+	bgcolor: combineRgb(0, 200, 0),
+	color: combineRgb(0, 0, 0),
+}
 
 function getFeedbackDefinitions(self) {
 	const playerField = {
@@ -11,15 +17,15 @@ function getFeedbackDefinitions(self) {
 		allowCustom: true,
 	}
 
+	/** The player the feedback is set to, null if it is not running */
+	const findPlayer = (feedback) => self.mpris.getPlayer(self.mpris.resolveBusName(feedback.options.player))
+
 	return {
 		playback_status: {
 			type: 'boolean',
 			name: 'Playback status',
 			description: 'Change button style based on whether the player is playing/paused/stopped',
-			defaultStyle: {
-				bgcolor: combineRgb(0, 200, 0),
-				color: combineRgb(0, 0, 0),
-			},
+			defaultStyle: ACTIVE_STYLE,
 			options: [
 				playerField,
 				{
@@ -35,11 +41,38 @@ function getFeedbackDefinitions(self) {
 				},
 			],
 			callback: (feedback) => {
-				const busName = self.mpris.resolveBusName(feedback.options.player)
-				const player = busName ? self.mpris.getPlayer(busName) : null
-				const status = player ? player.status : 'Stopped'
+				const status = findPlayer(feedback)?.status ?? 'Stopped'
 				return status === feedback.options.status
 			},
+		},
+		shuffle: {
+			type: 'boolean',
+			name: 'Shuffle',
+			description: 'Change button style while shuffle is on',
+			defaultStyle: ACTIVE_STYLE,
+			options: [playerField],
+			callback: (feedback) => findPlayer(feedback)?.shuffle === true,
+		},
+		loop: {
+			type: 'boolean',
+			name: 'Repeat',
+			description: 'Change button style based on what the player repeats',
+			defaultStyle: ACTIVE_STYLE,
+			options: [
+				playerField,
+				{
+					type: 'dropdown',
+					label: 'When it repeats',
+					id: 'mode',
+					default: Loop.PLAYLIST,
+					choices: [
+						{ id: Loop.PLAYLIST, label: 'the playlist' },
+						{ id: Loop.TRACK, label: 'the track' },
+						{ id: Loop.NONE, label: 'nothing' },
+					],
+				},
+			],
+			callback: (feedback) => findPlayer(feedback)?.loop === feedback.options.mode,
 		},
 	}
 }

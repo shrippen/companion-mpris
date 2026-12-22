@@ -14,6 +14,8 @@ class FakeBus extends EventEmitter {
 		this.rules = [] // the signals asked for
 		this.silent = new Set() // players that never answer
 		this.reads = 0 // how often the list of names was read
+		this.calls = [] // what the player was told
+		this.refuses = false // the player rejects every new value
 		this.lost = null // the error every call fails with
 	}
 
@@ -35,11 +37,24 @@ class FakeBus extends EventEmitter {
 				return { value }
 			},
 		}
+		// Every other method of a player is noted: ['Seek', 10000000n]
+		const record =
+			(method) =>
+			async (...args) =>
+				this.calls.push([method, ...args])
+		const methods = { Play: record('Play'), Seek: record('Seek') }
+		const Set = async (_iface, name, variant) => {
+			this.calls.push(['Set', name, variant.signature, variant.value])
+			if (this.refuses) {
+				throw new Error('refused')
+			}
+			this.change(busName, name, variant.value)
+		}
 		const ListNames = async () => {
 			this.reads++
 			return Object.keys(this.players)
 		}
-		return { getInterface: () => ({ ...props, ListNames }) }
+		return { getInterface: () => ({ ...props, ...methods, Set, ListNames }) }
 	}
 
 	/** The player block subscribes to signals with this */

@@ -15,10 +15,10 @@ over MPRIS, the D-Bus interface desktop media players share.
 |---|---|
 | `main.js` | Entry point Companion loads; hands over the instance class and its upgrade scripts, holds nothing of its own. |
 | `src/index.js` | The instance: starts and stops the player block, registers the definitions with Companion, refreshes them when the players change. |
-| `src/mpris.js` | The player block. The only file that talks to D-Bus: finds the players, keeps their state (name, playback state, title, artist, album), picks the player for "Auto", sends the commands. Follows the players' signals; reconnects when the bus is lost. |
-| `src/actions.js` | What a button can do (play, pause, play/pause, stop, next, previous). |
-| `src/feedbacks.js` | How a button shows the playback state. |
-| `src/variables.js` | The texts a button can show (player, title, artist, album, state). |
+| `src/mpris.js` | The player block. The only file that talks to D-Bus: finds the players, keeps their state (name, playback state, title, artist, album, volume, shuffle, repeat), picks the player for "Auto", sends the commands. Follows the players' signals; reconnects when the bus is lost. |
+| `src/actions.js` | What a button can do (play, pause, play/pause, stop, next, previous, seek, volume, shuffle, repeat). |
+| `src/feedbacks.js` | How a button shows the playback state, shuffle and repeat. |
+| `src/variables.js` | The texts a button can show (player, title, artist, album, state, volume, shuffle, repeat). |
 | `src/presets.js` | Ready-made buttons built from the actions, feedbacks and variables above. |
 | `src/choices.js` | What the definitions share: the list of players to choose from. |
 | `companion/` | The module's description for Companion (manifest) and its help page (`HELP.md`). |
@@ -81,9 +81,5 @@ A change in behaviour comes with a test in `test/`.
   (`AUDIT.md`, finding 2).
 - `src/variables.js` reads the MPRIS metadata keys itself; the player block passes the
   metadata on unread (not in `AUDIT.md`).
-- Every command has its own forwarding function in the player block, and the actions
-  call it by its name as text (`AUDIT.md`, finding 3). To be solved through the player
-  block's list of commands, not by naming MPRIS commands in the actions as the finding
-  proposes.
 - The demo depends on the inner function names of the player block and does not check at its
   start that they still exist (`AUDIT.md`, finding 6); only `test/demo.test.js` does.

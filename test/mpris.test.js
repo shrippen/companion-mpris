@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { MprisManager } from '../src/mpris.js'
+import { Command, MprisManager } from '../src/mpris.js'
 import { getPlayerChoices } from '../src/choices.js'
 import { addPlayer, setStatus } from './helpers.js'
 
@@ -98,7 +98,7 @@ test('a command for a player that is not running reaches no other player', async
 	manager.bus = { getProxyObject: async (busName) => reached.push(busName) }
 	addPlayer(manager, 'browser', 'Playing')
 
-	await assert.rejects(manager.pause('spotify'), /spotify was not found/)
+	await assert.rejects(manager.sendCommand('spotify', Command.PAUSE), /spotify was not found/)
 	assert.deepEqual(reached, [])
 })
 

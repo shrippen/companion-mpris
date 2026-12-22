@@ -15,7 +15,7 @@ class MprisInstance extends InstanceBase {
 			// Player list / status changed: rebuild dropdown choices if needed and refresh state
 			this.updateChoices()
 			this.updateVariableValues()
-			this.checkFeedbacks('playback_status')
+			this.checkAllFeedbacks()
 		})
 
 		this.mpris.on('connected', () => this.updateStatus(InstanceStatus.Ok))

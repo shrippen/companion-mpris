@@ -21,7 +21,7 @@ function makeInstance() {
 		setVariableDefinitions: ignore,
 		setPresetDefinitions: ignore,
 		setVariableValues: (values) => (instance.values = values),
-		checkFeedbacks: ignore,
+		checkAllFeedbacks: ignore,
 		updateStatus: (status) => (instance.status = status),
 	})
 }

@@ -31,10 +31,84 @@ const UNREAD_RETRY_MS = 500
 const UNREAD_RETRIES = 10
 
 const ANSWER_TIMEOUT_MS = 2000
+const COMMAND_REFRESH_MS = 150
 const RECONNECT_MS = 5000
 
 /** Whether the bus answered last time; unknown (null) until the first attempt ends */
 const Link = { UP: 'up', DOWN: 'down' }
+
+/** What a player can be told, see sendCommand */
+const Command = {
+	PLAY_PAUSE: 'playPause',
+	PLAY: 'play',
+	PAUSE: 'pause',
+	STOP: 'stop',
+	NEXT: 'next',
+	PREVIOUS: 'previous',
+	SEEK: 'seek', // seconds, negative is back
+	SET_VOLUME: 'setVolume', // percent
+	CHANGE_VOLUME: 'changeVolume', // percent points, negative is quieter
+	SHUFFLE: 'shuffle', // a Shuffle value
+	LOOP: 'loop', // a Loop value
+}
+
+const Shuffle = { TOGGLE: 'toggle', ON: 'on', OFF: 'off' }
+
+/** The loop states of MPRIS, and NEXT_MODE for one button that steps through them */
+const Loop = { NONE: 'None', PLAYLIST: 'Playlist', TRACK: 'Track', NEXT_MODE: 'next' }
+const LOOP_ORDER = [Loop.NONE, Loop.PLAYLIST, Loop.TRACK]
+
+const FULL_VOLUME = 100
+const MICROSECONDS = 1000000
+
+// Fields of a player that can be set. null in the player: it does not offer this
+const FIELDS = {
+	volume: { property: 'Volume', signature: 'd', encode: (percent) => percent / FULL_VOLUME },
+	shuffle: { property: 'Shuffle', signature: 'b', encode: (on) => on },
+	loop: { property: 'LoopStatus', signature: 's', encode: (state) => state },
+}
+
+/** Options may come from an expression, so anything can arrive here */
+function toNumber(value) {
+	const number = Number(value)
+	if (!Number.isFinite(number)) {
+		throw new Error(`"${value}" is not a number`)
+	}
+	return number
+}
+
+/** Some players go above 100 %; turning up never makes those quieter */
+function limitVolume(percent, current) {
+	return Math.max(0, Math.min(percent, Math.max(FULL_VOLUME, current)))
+}
+
+function nextLoop(current) {
+	return LOOP_ORDER[(LOOP_ORDER.indexOf(current) + 1) % LOOP_ORDER.length]
+}
+
+// Command -> the MPRIS method to call, or the field to set
+const COMMANDS = {
+	[Command.PLAY_PAUSE]: () => ({ method: 'PlayPause' }),
+	[Command.PLAY]: () => ({ method: 'Play' }),
+	[Command.PAUSE]: () => ({ method: 'Pause' }),
+	[Command.STOP]: () => ({ method: 'Stop' }),
+	[Command.NEXT]: () => ({ method: 'Next' }),
+	[Command.PREVIOUS]: () => ({ method: 'Previous' }),
+	[Command.SEEK]: (_player, seconds) => ({
+		method: 'Seek',
+		args: [BigInt(Math.round(toNumber(seconds) * MICROSECONDS))],
+	}),
+	[Command.SET_VOLUME]: (_player, percent) => ({ field: 'volume', to: limitVolume(toNumber(percent), FULL_VOLUME) }),
+	[Command.CHANGE_VOLUME]: (player, points) => ({
+		field: 'volume',
+		to: limitVolume(player.volume + toNumber(points), player.volume),
+	}),
+	[Command.SHUFFLE]: (player, mode) => ({
+		field: 'shuffle',
+		to: mode === Shuffle.TOGGLE ? !player.shuffle : mode === Shuffle.ON,
+	}),
+	[Command.LOOP]: (player, mode) => ({ field: 'loop', to: mode === Loop.NEXT_MODE ? nextLoop(player.loop) : mode }),
+}
 
 /** Fails when the other side does not answer in time; D-Bus itself waits forever */
 function withTimeout(promise) {
@@ -54,7 +128,7 @@ class MprisManager extends EventEmitter {
 		super()
 		this.log = log || (() => {})
 		this.bus = null
-		this.players = new Map() // busName -> { busName, identity, status, metadata }
+		this.players = new Map() // busName -> { busName, identity, status, metadata, volume, shuffle, loop }
 		this.tick = 0
 		this.activity = new Map() // busName -> { started, played, status }, see updateActivePlayer
 		this.link = null
@@ -64,6 +138,7 @@ class MprisManager extends EventEmitter {
 		this.retryTimer = null
 		this.retriesLeft = UNREAD_RETRIES
 		this.reconnectTimer = null
+		this.writes = 0 // counts setField, see readBus
 	}
 
 	/**
@@ -230,8 +305,15 @@ class MprisManager extends EventEmitter {
 		}
 
 		// Read first, apply after: the bus may be lost or replaced while a player answers
+		const writes = this.writes
 		const infos = await this.readPlayers(busNames)
 		if (bus !== this.bus) return
+
+		// A button set something meanwhile: what was read is older, read again
+		if (writes !== this.writes) {
+			this.refreshAgain = true
+			return
+		}
 
 		this.applyPlayers(busNames, infos)
 		this.retryUnread(busNames)
@@ -321,7 +403,29 @@ class MprisManager extends EventEmitter {
 			// ignore
 		}
 
-		return { busName, identity, status, metadata }
+		const volume = await this.readOptional(props, 'Volume')
+		const shuffle = await this.readOptional(props, 'Shuffle')
+		const loop = await this.readOptional(props, 'LoopStatus')
+
+		return {
+			busName,
+			identity,
+			status,
+			metadata,
+			volume: volume === null ? null : Math.round(volume * FULL_VOLUME),
+			shuffle,
+			loop,
+		}
+	}
+
+	/** A property not every player has; null if it is missing */
+	async readOptional(props, name) {
+		try {
+			const variant = await props.Get(PLAYER_IFACE, name)
+			return variant?.value ?? null
+		} catch (e) {
+			return null
+		}
 	}
 
 	unwrapMetadata(raw) {
@@ -424,41 +528,61 @@ class MprisManager extends EventEmitter {
 		return `${requested} was not found`
 	}
 
-	async callPlayerMethod(requestedBusName, method) {
-		const busName = this.resolveBusName(requestedBusName)
+	/** Tells a player what to do: a Command and, where it takes one, its value */
+	async sendCommand(requested, command, value) {
+		const busName = this.resolveBusName(requested)
 		if (!busName) {
-			throw new Error(this.missingPlayerText(requestedBusName))
+			throw new Error(this.missingPlayerText(requested))
 		}
+
+		const { method, args = [], field, to } = COMMANDS[command](this.getPlayer(busName), value)
+		if (method) {
+			await this.callMethod(busName, method, args)
+			return
+		}
+
+		await this.setField(busName, field, to)
+	}
+
+	async callMethod(busName, method, args) {
 		const obj = await this.bus.getProxyObject(busName, PLAYER_PATH)
 		const iface = obj.getInterface(PLAYER_IFACE)
 		if (typeof iface[method] !== 'function') {
 			throw new Error(`Unsupported MPRIS method: ${method}`)
 		}
-		await iface[method]()
-		// Give the player a moment then refresh so feedbacks/variables update quickly
-		setTimeout(() => {
-			this.refreshPlayers()
-		}, 150)
+		await iface[method](...args)
+		this.refreshSoon()
 	}
 
-	playPause(busName) {
-		return this.callPlayerMethod(busName, 'PlayPause')
+	/** Sets volume, shuffle or loop. Notes it at once: the next dial tick counts on from here */
+	async setField(busName, field, to) {
+		const player = this.getPlayer(busName)
+		if (player[field] === null) {
+			throw new Error(`${player.identity} has no ${field} control`)
+		}
+
+		player[field] = to
+		this.writes++
+		this.emit('players-changed')
+
+		try {
+			await this.writeField(busName, field, to)
+		} finally {
+			// Shows what the player made of it, also when it refused
+			this.refreshSoon()
+		}
 	}
-	play(busName) {
-		return this.callPlayerMethod(busName, 'Play')
+
+	async writeField(busName, field, to) {
+		const { property, signature, encode } = FIELDS[field]
+		const obj = await this.bus.getProxyObject(busName, PLAYER_PATH)
+		await obj.getInterface(PROPS_IFACE).Set(PLAYER_IFACE, property, new dbus.Variant(signature, encode(to)))
 	}
-	pause(busName) {
-		return this.callPlayerMethod(busName, 'Pause')
-	}
-	stop(busName) {
-		return this.callPlayerMethod(busName, 'Stop')
-	}
-	next(busName) {
-		return this.callPlayerMethod(busName, 'Next')
-	}
-	previous(busName) {
-		return this.callPlayerMethod(busName, 'Previous')
+
+	/** For players that do not announce what a command changed */
+	refreshSoon() {
+		setTimeout(() => this.refreshPlayers(), COMMAND_REFRESH_MS)
 	}
 }
 
-export { MprisManager, MPRIS_PREFIX }
+export { MprisManager, MPRIS_PREFIX, Command, Loop, Shuffle }
