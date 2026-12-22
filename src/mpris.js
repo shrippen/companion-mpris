@@ -17,8 +17,8 @@ class MprisManager extends EventEmitter {
 		this.log = log || (() => {})
 		this.bus = null
 		this.players = new Map() // busName -> { busName, identity, status, metadata }
-		this.activeBusName = null // the player "Auto" means, see updateActivePlayer
-		this.playingBusNames = new Set() // who played at the last update
+		this.tick = 0
+		this.activity = new Map() // busName -> { started, played, status }, see updateActivePlayer
 		this.pollTimer = null
 	}
 
@@ -153,35 +153,41 @@ class MprisManager extends EventEmitter {
 			return this.players.has(requested) ? requested : null
 		}
 
-		// auto: the active player, otherwise the first known one
-		return this.activeBusName ?? this.listPlayers()[0]?.busName ?? null
+		return this.pickActive(this.listPlayers())?.busName ?? null
 	}
 
 	/**
-	 * Follows who is active, after every change of the players: the one that started last, else one
-	 * that still plays. When nothing plays, the last active one stays, so Play resumes what was paused.
-	 *   A plays, B starts -> B;  B pauses -> A;  A pauses -> A;  A closes -> none
+	 * Notes after every change of the players who started and who played last; pickActive reads it.
+	 * One update is one tick:  A plays, B starts -> A {started 1, played 2}, B {started 2, played 2}
 	 */
 	updateActivePlayer() {
-		const playing = this.listPlayers()
-			.filter((p) => p.status === 'Playing')
-			.map((p) => p.busName)
-		const started = playing.find((busName) => !this.playingBusNames.has(busName))
-		this.playingBusNames = new Set(playing)
+		this.tick++
+		const before = this.activity
+		this.activity = new Map()
 
-		if (started) {
-			this.activeBusName = started
-			return
+		for (const { busName, status } of this.listPlayers()) {
+			const last = before.get(busName) ?? { started: 0, played: 0, status: null }
+			const playing = status === 'Playing'
+			this.activity.set(busName, {
+				started: playing && last.status !== 'Playing' ? this.tick : last.started,
+				played: playing ? this.tick : last.played,
+				status,
+			})
 		}
+	}
 
-		if (playing.length > 0 && !playing.includes(this.activeBusName)) {
-			this.activeBusName = playing[0]
-			return
-		}
+	/**
+	 * The active one of these players: the one that started last of those that play. When none
+	 * plays, the one that played last, so Play resumes what was paused; else the first.
+	 */
+	pickActive(players) {
+		const rank = (p) => this.activity.get(p.busName)
+		const isPlaying = (p) => Number(p.status === 'Playing')
 
-		if (!this.players.has(this.activeBusName)) {
-			this.activeBusName = null
-		}
+		const sorted = players.toSorted(
+			(a, b) => isPlaying(b) - isPlaying(a) || rank(b).played - rank(a).played || rank(b).started - rank(a).started,
+		)
+		return sorted[0] ?? null
 	}
 
 	getPlayer(busName) {
