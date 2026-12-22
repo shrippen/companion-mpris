@@ -56,6 +56,17 @@ test('a player that does not describe itself is read and told what to do', async
 	])
 })
 
+test('every transport command reaches the player', async (t) => {
+	const { bus, manager } = await connect(t, {})
+	const { PLAY_PAUSE, PLAY, PAUSE, STOP, NEXT, PREVIOUS } = Command
+
+	for (const command of [PLAY_PAUSE, PLAY, PAUSE, STOP, NEXT, PREVIOUS]) {
+		await manager.sendCommand(VLC, command)
+	}
+
+	assert.deepEqual(bus.calls.flat(), ['PlayPause', 'Play', 'Pause', 'Stop', 'Next', 'Previous'])
+})
+
 test('volume is sent as 0 to 1 and stays in range', async (t) => {
 	const { bus, manager } = await connect(t, { Volume: 0.97 })
 

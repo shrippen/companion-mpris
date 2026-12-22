@@ -65,7 +65,7 @@ over MPRIS, the D-Bus interface desktop media players share.
 
 | Change | Touch |
 |---|---|
-| A new transport command (e.g. shuffle) | `src/mpris.js` (the list of commands), `src/actions.js`, a preset in `src/presets.js`, `demo/fakeMpris.js`, `companion/HELP.md` |
+| A new transport command (e.g. shuffle) | `src/mpris.js` (the list of commands; a new MPRIS method also in `PLAYER_XML`), `src/actions.js`, a preset in `src/presets.js`, `demo/fakeMpris.js`, `companion/HELP.md` |
 | A new value a button can show | `src/mpris.js` (read it), `src/variables.js`, `demo/fakeMpris.js`, `companion/HELP.md` |
 | A new way a button shows state | `src/feedbacks.js`, `src/index.js` (re-check it when the players change), a preset if useful, `companion/HELP.md` |
 | Another source or format of covers | `src/artwork.js` |

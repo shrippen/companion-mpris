@@ -45,7 +45,8 @@ class FakeBus extends EventEmitter {
 			(method) =>
 			async (...args) =>
 				this.calls.push([method, ...args])
-		const methods = { Play: record('Play'), Seek: record('Seek') }
+		const names = ['PlayPause', 'Play', 'Pause', 'Stop', 'Next', 'Previous', 'Seek']
+		const methods = Object.fromEntries(names.map((name) => [name, record(name)]))
 		const Set = async (_iface, name, variant) => {
 			this.calls.push(['Set', name, variant.signature, variant.value])
 			if (this.refuses) {

@@ -41,7 +41,8 @@ Every action and feedback has a **Player** dropdown.
 - **Repeat**: next mode (off, playlist, track) or one of them
 
 A player may ignore commands it does not support. For volume, shuffle and repeat the log then
-says that the player has no such control; browsers often lack them.
+says that the player has no such control; browsers often lack them. Chrome takes a volume but
+does not change it, and seeks only where the web page supports it.
 
 ## Feedback
 
