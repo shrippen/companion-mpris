@@ -59,7 +59,8 @@ Next track, Stop, Play, Pause. All use Auto.
 
 ## Troubleshooting
 
-**No players found** (the dropdown only offers Auto; the log shows `No MPRIS player found`)
+**No players found** (the dropdown only offers Auto; the log shows `No MPRIS player found`, or
+`… was not found` for a named player)
 
 - Start the player and some media; some players, such as browsers, appear only then.
 - Check that the player supports MPRIS.

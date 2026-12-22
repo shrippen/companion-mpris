@@ -44,7 +44,7 @@ test('a command for a player that is not running reaches no other player', async
 	manager.bus = { getProxyObject: async (busName) => reached.push(busName) }
 	addPlayer(manager, 'browser', 'Playing')
 
-	await assert.rejects(manager.pause('spotify'), /spotify is not running/)
+	await assert.rejects(manager.pause('spotify'), /spotify was not found/)
 	assert.deepEqual(reached, [])
 })
 

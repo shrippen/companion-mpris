@@ -168,7 +168,7 @@ class MprisManager extends EventEmitter {
 			return 'No MPRIS player found'
 		}
 
-		return `${requested} is not running`
+		return `${requested} was not found`
 	}
 
 	async callPlayerMethod(requestedBusName, method) {
