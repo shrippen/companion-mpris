@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { MprisManager } from '../src/mpris.js'
+import { getPlayerChoices } from '../src/choices.js'
 import { addPlayer, setStatus } from './helpers.js'
 
 test('auto prefers the playing player over a paused one', () => {
@@ -99,6 +100,54 @@ test('a command for a player that is not running reaches no other player', async
 
 	await assert.rejects(manager.pause('spotify'), /spotify was not found/)
 	assert.deepEqual(reached, [])
+})
+
+const FIREFOX = 'org.mpris.MediaPlayer2.firefox'
+
+test('a chosen player is found again with a new instance number', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, `${FIREFOX}.instance_1_207`, 'Paused')
+
+	// Saved by 1.0.0 with the old number, and as the dropdown saves it now
+	assert.equal(manager.resolveBusName(`${FIREFOX}.instance_1_94`), `${FIREFOX}.instance_1_207`)
+	assert.equal(manager.resolveBusName(FIREFOX), `${FIREFOX}.instance_1_207`)
+})
+
+test('an instance that still runs is taken as chosen', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, `${FIREFOX}.instance1`, 'Playing')
+	addPlayer(manager, `${FIREFOX}.instance2`, 'Paused')
+
+	assert.equal(manager.resolveBusName(`${FIREFOX}.instance2`), `${FIREFOX}.instance2`)
+})
+
+test('of several instances the active one is taken, else a playing one', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, `${FIREFOX}.instance1`, 'Paused')
+	addPlayer(manager, `${FIREFOX}.instance2`, 'Playing')
+	assert.equal(manager.resolveBusName(FIREFOX), `${FIREFOX}.instance2`)
+
+	addPlayer(manager, 'org.mpris.MediaPlayer2.vlc', 'Playing')
+	assert.equal(manager.resolveBusName(FIREFOX), `${FIREFOX}.instance2`)
+})
+
+test('a player whose name only starts the same is not taken', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, `${FIREFOX}_dev.instance1`, 'Playing')
+
+	assert.equal(manager.resolveBusName(FIREFOX), null)
+})
+
+test('the dropdown offers each player once, without its instance number', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, `${FIREFOX}.instance_1_94`, 'Playing', {}, 'Firefox')
+	addPlayer(manager, `${FIREFOX}.instance_1_95`, 'Playing', {}, 'Firefox')
+	addPlayer(manager, 'org.mpris.MediaPlayer2.vlc', 'Playing', {}, 'VLC')
+
+	assert.deepEqual(getPlayerChoices(manager).slice(1), [
+		{ id: FIREFOX, label: 'Firefox' },
+		{ id: 'org.mpris.MediaPlayer2.vlc', label: 'VLC' },
+	])
 })
 
 test('metadata variants are unwrapped and BigInt becomes Number', () => {

@@ -9,6 +9,10 @@ const PROPS_IFACE = 'org.freedesktop.DBus.Properties'
 
 const NEVER_PLAYED = { started: 0, played: 0, status: null }
 
+// Browsers and second windows add a number that changes with every start:
+// org.mpris.MediaPlayer2.firefox.instance_1_94, org.mpris.MediaPlayer2.vlc.instance7389
+const INSTANCE_SUFFIX = /\.instance[\d_]+$/
+
 /**
  * Talks to whatever MPRIS-compatible media players are on the session bus
  * and keeps a lightweight cache of which ones exist and their playback state.
@@ -148,11 +152,28 @@ class MprisManager extends EventEmitter {
 		return Array.from(this.players.values())
 	}
 
-	/** Resolves a requested busName (or '' / 'auto') to an actual bus name, null if it is not running */
+	/** The part of a bus name that stays the same when the player restarts; what a button saves */
+	stableId(busName) {
+		return busName.replace(INSTANCE_SUFFIX, '')
+	}
+
+	/** The running instance of a player saved with another instance number, or with none */
+	findInstance(requested) {
+		const id = this.stableId(requested)
+		const instances = this.listPlayers().filter((p) => this.stableId(p.busName) === id)
+
+		const best =
+			instances.find((p) => p.busName === this.activeBusName) ??
+			instances.find((p) => p.status === 'Playing') ??
+			instances[0]
+		return best?.busName ?? null
+	}
+
+	/** Resolves a requested player (stable id, bus name, '' or 'auto') to a bus name, null if it is not running */
 	resolveBusName(requested) {
 		// A chosen player is never replaced by another: a Spotify button must not pause the browser
 		if (requested && requested !== 'auto') {
-			return this.players.has(requested) ? requested : null
+			return this.players.has(requested) ? requested : this.findInstance(requested)
 		}
 
 		return this.pickActive(this.listPlayers())?.busName ?? null

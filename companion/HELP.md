@@ -21,8 +21,8 @@ Every action and the feedback have a **Player** dropdown.
   another one that still plays, or stays if there is none. If none has played yet: the first one
   found.
 - A named player: only that player. While it is not running, the button does nothing and its
-  status is Stopped. Some players (e.g. browsers) appear as a new entry after a restart; select
-  it again.
+  status is Stopped. It is found again after a restart. If it runs more than once, the active
+  instance is used.
 
 ## Actions
 
