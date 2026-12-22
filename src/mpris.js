@@ -165,7 +165,8 @@ class MprisManager extends EventEmitter {
 
 	/** The active running instance of a player saved by playerId, or by 1.0.0 with an old number */
 	findInstance(requested) {
-		const [savedName, identity] = requested.split(ID_SEPARATOR)
+		const [savedName, ...rest] = requested.split(ID_SEPARATOR)
+		const identity = rest.join(ID_SEPARATOR)
 		const app = savedName.replace(INSTANCE_SUFFIX, '')
 		const instances = this.listPlayers().filter((p) => p.busName.replace(INSTANCE_SUFFIX, '') === app)
 
@@ -173,7 +174,7 @@ class MprisManager extends EventEmitter {
 			return this.pickActive(instances.filter((p) => p.identity === identity))?.busName ?? null
 		}
 
-		// No identity saved: only when there is no doubt which program is meant
+		// 1.0.0 saved no identity: take the program only if it is the one with this name
 		const programs = new Set(instances.map((p) => p.identity))
 		return programs.size === 1 ? this.pickActive(instances).busName : null
 	}

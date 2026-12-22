@@ -123,6 +123,13 @@ test('an instance that still runs is taken as chosen', () => {
 	assert.equal(manager.resolveBusName(`${FIREFOX}.instance2`), `${FIREFOX}.instance2`)
 })
 
+test('an identity may contain the separator', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, `${FIREFOX}.instance1`, 'Playing', {}, 'A | B')
+
+	assert.equal(manager.resolveBusName(`${FIREFOX}|A | B`), `${FIREFOX}.instance1`)
+})
+
 test('programs that share a bus name are told apart by their identity', () => {
 	const manager = new MprisManager()
 	addPlayer(manager, `${CHROMIUM}.instance10`, 'Paused', {}, 'Chrome')

@@ -22,7 +22,9 @@ Every action and the feedback have a **Player** dropdown.
   found.
 - A named player: only that player. While it is not running, the button does nothing and its
   status is Stopped. It is found again after a restart. Several windows of one browser are
-  one entry; the button uses the one that is playing or played last.
+  one entry; the button uses the one that is playing or played last. Buttons made with
+  version 1.0.0 for a browser: choose the player once more, so that it cannot be mistaken for
+  another program built on the same browser.
 
 ## Actions
 
