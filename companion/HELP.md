@@ -1,0 +1,73 @@
+# MPRIS media players
+
+Controls media players on Linux (e.g. Spotify, VLC, Firefox, Chrome) from Companion and shows
+what they play. It talks to them over MPRIS on D-Bus; `playerctl` is not needed.
+
+## Requirements
+
+- Linux with a D-Bus session bus.
+- A running player that supports MPRIS.
+- Companion running as the same user as the players.
+
+## Setup
+
+Add the connection. There are no settings.
+
+## Player selection
+
+Every action and the feedback have a **Player** dropdown.
+
+- **Auto** (default): the player that is playing, otherwise the first one found.
+- A named player: that player. While it is not found, Auto applies. Some players (e.g. browsers)
+  appear as a new entry after a restart; select it again.
+
+## Actions
+
+- **Play/Pause**
+- **Play**
+- **Pause**
+- **Stop**
+- **Next track**
+- **Previous track**
+
+A player may ignore commands it does not support.
+
+## Feedback
+
+**Playback status**: changes the button style while the selected player is Playing, Paused or
+Stopped. With no player found, the status is Stopped. Default style: black text on green.
+
+## Variables
+
+Variables follow the Auto player. `mpris` is the label of the connection; use yours.
+
+| Variable | Content |
+|---|---|
+| `$(mpris:player_name)` | Player name |
+| `$(mpris:playback_status)` | Playing, Paused or Stopped |
+| `$(mpris:track_title)` | Track title |
+| `$(mpris:track_artist)` | Track artists, comma-separated |
+| `$(mpris:track_album)` | Album |
+
+Players are checked every 2 seconds.
+
+## Presets
+
+Category **MPRIS Transport Controls**: Play/Pause (green while playing), Previous track,
+Next track, Stop, Play, Pause. All use Auto.
+
+## Troubleshooting
+
+**No players found** (the dropdown only offers Auto; the log shows `No MPRIS player found`)
+
+- Start the player and some media; some players, such as browsers, appear only then.
+- Check that the player supports MPRIS.
+- Check that Companion runs as the same user, in the same session, as the player. A Companion
+  system service under another user does not see your players.
+
+**Connection failure, or the module stops and restarts**
+
+- The module cannot reach the D-Bus session bus; the Companion log names the error.
+- It uses `DBUS_SESSION_BUS_ADDRESS`, otherwise `$XDG_RUNTIME_DIR/bus`
+  (`/run/user/<uid>/bus`). Check that the bus of your user exists there.
+- After fixing it, disable and enable the connection.

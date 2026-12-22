@@ -94,6 +94,7 @@ import('./src/mpris.js').then(async ({ MprisManager }) => {
 
 ```
 companion/manifest.json   Module manifest (metadata, entrypoint)
+companion/HELP.md         Help page Companion shows for the connection
 main.js                   Entrypoint, re-exports the instance class (ESM default export)
 src/index.js              InstanceBase subclass (lifecycle: init/destroy/configUpdated)
 src/mpris.js              D-Bus/MPRIS communication (player discovery, transport commands)

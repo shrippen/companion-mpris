@@ -21,7 +21,7 @@ over MPRIS, the D-Bus interface desktop media players share.
 | `src/variables.js` | The texts a button can show (player, title, artist, album, state). |
 | `src/presets.js` | Ready-made buttons built from the actions, feedbacks and variables above. |
 | `src/choices.js` | What the definitions share: the list of players to choose from. |
-| `companion/` | The module's description for Companion (manifest). |
+| `companion/` | The module's description for Companion (manifest) and its help page (`HELP.md`). |
 | `build-config.cjs` | Setting for building the package: keeps the D-Bus library out of the bundle. |
 | `demo/` | Made-up players for screenshots. Replaces the player block from outside; never in the package. |
 | `docs/` | The landing page. |
@@ -61,9 +61,9 @@ over MPRIS, the D-Bus interface desktop media players share.
 
 | Change | Touch |
 |---|---|
-| A new transport command (e.g. shuffle) | `src/mpris.js` (the list of commands), `src/actions.js`, a preset in `src/presets.js`, `demo/fakeMpris.js` |
-| A new value a button can show | `src/mpris.js` (read it), `src/variables.js`, `demo/fakeMpris.js` |
-| A new way a button shows state | `src/feedbacks.js`, `src/index.js` (re-check it when the players change), a preset if useful |
+| A new transport command (e.g. shuffle) | `src/mpris.js` (the list of commands), `src/actions.js`, a preset in `src/presets.js`, `demo/fakeMpris.js`, `companion/HELP.md` |
+| A new value a button can show | `src/mpris.js` (read it), `src/variables.js`, `demo/fakeMpris.js`, `companion/HELP.md` |
+| A new way a button shows state | `src/feedbacks.js`, `src/index.js` (re-check it when the players change), a preset if useful, `companion/HELP.md` |
 | A new field shared by actions and feedbacks | `src/choices.js` |
 | A module setting | `src/index.js` (the config fields) |
 | Another way to find or read players | `src/mpris.js` only |
