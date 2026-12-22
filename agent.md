@@ -13,5 +13,5 @@ is published, so the owner confirms it in words.
 
 ## Repository (this project)
 
-- The merge waits for: the review, a green `npm test` and a clean `pipx run tools/structure-check.py` (limits in `structure.baseline`), both run by hand. This repository has no CI check (`.github/workflows/release.yml` runs on `v*` tags only) and no PR-Agent.
+- The merge waits for: the review and the check `github / test`, which `.github/workflows/ci.yml` on the GitHub mirror reports for every commit (changelog, structure limits, `npm test`, package). This repository has no PR-Agent.
 - Everything else: `RULES.md` (Repository) and the skill `pr-review`.

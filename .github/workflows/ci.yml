@@ -1,0 +1,79 @@
+# Checks on the public mirror: Gitea pushes every branch there on each commit. The result goes back
+# to the commit on Gitea as the status "github / test", where the pull requests live:
+#   push ──► mirror ──► job test (changelog, structure, tests, package) ──► job report ──► Gitea
+# There are no pull requests on GitHub, so everything runs on push.
+#
+# Not here: Companion itself and real players. The tests use a stand-in for the D-Bus.
+#
+# Needs the secret GITEA_TOKEN: a Gitea token with write access to the repository (commit statuses).
+name: CI
+on:
+  push:
+    branches: ["**"]
+
+# No concurrency group: every commit runs to the end and keeps its own status.
+
+permissions:
+  contents: read
+
+env:
+  GITEA_STATUS: https://git.arianw.de/api/v1/repos/shrippen/companion-mpris/statuses/${{ github.sha }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  test:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      # A missing status is no reason to fail the checks.
+      - name: Report pending to Gitea
+        env:
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: |
+          curl -fsS -X POST "$GITEA_STATUS" \
+            -H "Authorization: token $GITEA_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"state\":\"pending\",\"context\":\"github / test\",\"description\":\"running\",\"target_url\":\"$RUN_URL\"}" \
+            || echo "::warning::Gitea status not reported"
+
+      - uses: actions/checkout@v4
+
+      - name: Changelog
+        run: scripts/release-notes.sh --check
+
+      - name: Structure limits
+        run: pipx run tools/structure-check.py
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - run: npm ci
+      - run: npm test
+
+      # As in release.yml, so that a tag does not find the first packaging error
+      - name: Package
+        run: |
+          corepack enable
+          npm run package
+
+  # Also runs when test failed or was cancelled, so Gitea never keeps a stale "pending".
+  report:
+    needs: test
+    if: always()
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report result to Gitea
+        env:
+          RESULT: ${{ needs.test.result }}
+          GITEA_TOKEN: ${{ secrets.GITEA_TOKEN }}
+        run: |
+          case "$RESULT" in
+            success) state=success ;;
+            failure) state=failure ;;
+            *) state=error ;;
+          esac
+          # Retried: a lost result would leave "pending" and the merge waiting.
+          curl -fsS --retry 10 --retry-delay 15 --retry-all-errors -X POST "$GITEA_STATUS" \
+            -H "Authorization: token $GITEA_TOKEN" -H "Content-Type: application/json" \
+            -d "{\"state\":\"$state\",\"context\":\"github / test\",\"description\":\"$RESULT\",\"target_url\":\"$RUN_URL\"}"
