@@ -7,8 +7,10 @@ import { getPresetDefinitions, getPresetStructure } from '../src/presets.js'
 import { FakeBus, settle } from './fakeBus.js'
 
 const VLC = 'org.mpris.MediaPlayer2.vlc'
+const OTHER = 'org.mpris.MediaPlayer2.spotify'
 const COMMAND_REFRESH_MS = 150
 const HOLD_MS = 1000
+const ANSWER_TIMEOUT_MS = 2000
 
 /** A connected player block with one player that has these properties */
 async function connect(t, properties) {
@@ -88,6 +90,25 @@ test('dial ticks add up when the player takes over each value late', async (t) =
 	t.mock.timers.tick(HOLD_MS)
 	await settle()
 	assert.equal(player().volume, 70)
+})
+
+test('a value read before the last tick does not come back while another player hangs', async (t) => {
+	const { bus, manager, player } = await connect(t, { Volume: 0.2 })
+	bus.start(OTHER, { PlaybackStatus: 'Playing', Volume: 0.5 })
+	await settle()
+	bus.silent.add(OTHER)
+
+	for (let i = 0; i < 6; i++) {
+		await manager.sendCommand(VLC, Command.CHANGE_VOLUME, 5)
+		await settle()
+		t.mock.timers.tick(50)
+	}
+	t.mock.timers.tick(ANSWER_TIMEOUT_MS)
+	await settle()
+	assert.equal(player().volume, 50)
+
+	await manager.sendCommand(VLC, Command.CHANGE_VOLUME, 5)
+	assert.equal(Math.round(bus.players[VLC].Volume * 100), 55)
 })
 
 test('what the player made of a set value shows in the end', async (t) => {

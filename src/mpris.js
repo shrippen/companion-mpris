@@ -311,10 +311,11 @@ class MprisManager extends EventEmitter {
 		}
 
 		// Read first, apply after: the bus may be lost or replaced while a player answers
+		const askedAt = Date.now()
 		const infos = await this.readPlayers(busNames)
 		if (bus !== this.bus) return
 
-		this.applyPlayers(busNames, infos)
+		this.applyPlayers(busNames, infos, askedAt)
 		this.retryUnread(busNames)
 	}
 
@@ -350,12 +351,12 @@ class MprisManager extends EventEmitter {
 		return infos.filter((info) => info !== null)
 	}
 
-	/** Takes over what the players report, drops the closed ones, tells the module if anything changed */
-	applyPlayers(busNames, infos) {
+	/** Takes over what the players reported when asked at askedAt, drops the closed ones, tells the module if anything changed */
+	applyPlayers(busNames, infos, askedAt) {
 		let changed = false
 
 		for (const info of infos) {
-			this.keepHeld(info)
+			this.keepHeld(info, askedAt)
 			if (!isDeepStrictEqual(this.players.get(info.busName), info)) {
 				changed = true
 			}
@@ -580,12 +581,15 @@ class MprisManager extends EventEmitter {
 		this.holdTimer = setTimeout(() => this.refreshPlayers(), HOLD_MS)
 	}
 
-	/** Puts the values that were just set over the ones read */
-	keepHeld(info) {
+	/**
+	 * Puts the values that were just set over the ones read. What counts is when the player was asked:
+	 * the answers may come late, when another player hangs.
+	 */
+	keepHeld(info, askedAt) {
 		const player = this.getPlayer(info.busName)
 		for (const field of Object.keys(FIELDS)) {
 			const until = this.holds.get(`${info.busName} ${field}`)
-			if (player && until > Date.now()) {
+			if (player && until > askedAt) {
 				info[field] = player[field]
 			}
 		}
