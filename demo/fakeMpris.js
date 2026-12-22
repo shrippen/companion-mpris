@@ -46,7 +46,7 @@ class FakeMprisManager extends MprisManager {
 		const busName = this.resolveBusName(requestedBusName)
 		const player = busName && this.players.get(busName)
 		if (!player) {
-			throw new Error('No MPRIS player found')
+			throw new Error(this.missingPlayerText(requestedBusName))
 		}
 		switch (method) {
 			case 'PlayPause':

@@ -143,11 +143,13 @@ class MprisManager extends EventEmitter {
 		return Array.from(this.players.values())
 	}
 
-	/** Resolves a requested busName (or '' / 'auto') to an actual bus name */
+	/** Resolves a requested busName (or '' / 'auto') to an actual bus name, null if it is not running */
 	resolveBusName(requested) {
-		if (requested && requested !== 'auto' && this.players.has(requested)) {
-			return requested
+		// A chosen player is never replaced by another: a Spotify button must not pause the browser
+		if (requested && requested !== 'auto') {
+			return this.players.has(requested) ? requested : null
 		}
+
 		// auto: prefer a currently playing player, otherwise the first known one
 		const all = this.listPlayers()
 		const playing = all.find((p) => p.status === 'Playing')
@@ -160,10 +162,19 @@ class MprisManager extends EventEmitter {
 		return this.players.get(busName) || null
 	}
 
+	/** Why resolveBusName found nothing, for the log */
+	missingPlayerText(requested) {
+		if (!requested || requested === 'auto') {
+			return 'No MPRIS player found'
+		}
+
+		return `${requested} is not running`
+	}
+
 	async callPlayerMethod(requestedBusName, method) {
 		const busName = this.resolveBusName(requestedBusName)
 		if (!busName) {
-			throw new Error('No MPRIS player found')
+			throw new Error(this.missingPlayerText(requestedBusName))
 		}
 		const obj = await this.bus.getProxyObject(busName, PLAYER_PATH)
 		const iface = obj.getInterface(PLAYER_IFACE)

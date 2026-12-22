@@ -18,8 +18,9 @@ Add the connection. There are no settings.
 Every action and the feedback have a **Player** dropdown.
 
 - **Auto** (default): the player that is playing, otherwise the first one found.
-- A named player: that player. While it is not found, Auto applies. Some players (e.g. browsers)
-  appear as a new entry after a restart; select it again.
+- A named player: only that player. While it is not running, the button does nothing and its
+  status is Stopped. Some players (e.g. browsers) appear as a new entry after a restart; select
+  it again.
 
 ## Actions
 
