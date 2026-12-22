@@ -35,7 +35,8 @@ class FakeMprisManager extends MprisManager {
 		}
 	}
 
-	async connect() {
+	connect() {
+		this.emit('connected')
 		this.emit('players-changed')
 	}
 

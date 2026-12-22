@@ -86,7 +86,8 @@ npm install
 node -e "
 import('./src/mpris.js').then(async ({ MprisManager }) => {
   const m = new MprisManager(console.log)
-  await m.connect()
+  m.on('disconnected', console.error)
+  m.connect()
   setTimeout(() => console.log(m.listPlayers()), 1000)
 })
 "

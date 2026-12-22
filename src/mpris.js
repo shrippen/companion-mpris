@@ -14,6 +14,12 @@ const NEVER_PLAYED = { started: 0, played: 0, status: null }
 const INSTANCE_SUFFIX = /\.instance[\d_]+$/
 const ID_SEPARATOR = '|' // not allowed in bus names
 
+const POLL_MS = 2000
+const RECONNECT_MS = 5000
+
+/** Whether the bus answered last time; unknown (null) until the first attempt ends */
+const Link = { UP: 'up', DOWN: 'down' }
+
 /**
  * Talks to whatever MPRIS-compatible media players are on the session bus
  * and keeps a lightweight cache of which ones exist and their playback state.
@@ -26,15 +32,55 @@ class MprisManager extends EventEmitter {
 		this.players = new Map() // busName -> { busName, identity, status, metadata }
 		this.tick = 0
 		this.activity = new Map() // busName -> { started, played, status }, see updateActivePlayer
+		this.link = null
 		this.pollTimer = null
+		this.reconnectTimer = null
 	}
 
-	async connect() {
-		this.bus = dbus.sessionBus({ busAddress: this.resolveSessionBusAddress() })
-		await this.refreshPlayers()
-		this.pollTimer = setInterval(() => {
-			this.refreshPlayers().catch((err) => this.log('debug', `MPRIS poll error: ${err.message}`))
-		}, 2000)
+	/**
+	 * Connects and keeps connecting: emits "connected" when the bus answers, "disconnected" (with the
+	 * error) when it is lost or missing, and tries again until destroy().
+	 */
+	connect() {
+		let bus
+		try {
+			bus = this.openBus()
+		} catch (err) {
+			this.loseBus(err)
+			return
+		}
+
+		// dbus-next reports a missing or closed socket here; without a listener it ends the process
+		bus.on('error', (err) => {
+			if (bus === this.bus) {
+				this.loseBus(err)
+			}
+		})
+
+		this.bus = bus
+		this.pollTimer = setInterval(() => this.refreshPlayers(), POLL_MS)
+		this.refreshPlayers()
+	}
+
+	openBus() {
+		return dbus.sessionBus({ busAddress: this.resolveSessionBusAddress() })
+	}
+
+	/** Forgets the bus and its players, tells the module once, and plans the next attempt */
+	loseBus(err) {
+		this.closeBus()
+		this.reconnectTimer = setTimeout(() => this.connect(), RECONNECT_MS)
+
+		if (this.link === Link.DOWN) {
+			this.log('debug', `D-Bus still not reachable: ${err.message}`)
+			return
+		}
+
+		this.link = Link.DOWN
+		this.players.clear()
+		this.updateActivePlayer()
+		this.emit('players-changed')
+		this.emit('disconnected', err)
 	}
 
 	/**
@@ -53,48 +99,79 @@ class MprisManager extends EventEmitter {
 	}
 
 	destroy() {
-		if (this.pollTimer) {
-			clearInterval(this.pollTimer)
-			this.pollTimer = null
-		}
-		if (this.bus) {
-			try {
-				this.bus.disconnect()
-			} catch (e) {
-				// ignore
-			}
-			this.bus = null
+		clearTimeout(this.reconnectTimer)
+		this.closeBus()
+	}
+
+	closeBus() {
+		clearInterval(this.pollTimer)
+		const bus = this.bus
+		this.bus = null
+
+		try {
+			bus?.disconnect()
+		} catch (e) {
+			// ignore
 		}
 	}
 
 	async refreshPlayers() {
-		if (!this.bus) return
+		const bus = this.bus
+		if (!bus) return
 
-		const dbusObj = await this.bus.getProxyObject('org.freedesktop.DBus', '/org/freedesktop/DBus')
-		const dbusIface = dbusObj.getInterface('org.freedesktop.DBus')
-		const names = await dbusIface.ListNames()
-		const busNames = names.filter((n) => n.startsWith(MPRIS_PREFIX))
+		let busNames
+		try {
+			busNames = await this.listBusNames(bus)
+		} catch (err) {
+			if (bus === this.bus) {
+				this.loseBus(err)
+			}
+			return
+		}
 
-		const seen = new Set()
-		let changed = false
+		// Read first, apply after: the bus may be lost or replaced while a player answers
+		const infos = await this.readPlayers(busNames)
+		if (bus !== this.bus) return
 
+		if (this.link !== Link.UP) {
+			this.link = Link.UP
+			this.emit('connected')
+		}
+		this.applyPlayers(busNames, infos)
+	}
+
+	async listBusNames(bus) {
+		const dbusObj = await bus.getProxyObject('org.freedesktop.DBus', '/org/freedesktop/DBus')
+		const names = await dbusObj.getInterface('org.freedesktop.DBus').ListNames()
+		return names.filter((n) => n.startsWith(MPRIS_PREFIX))
+	}
+
+	/** What each player reports; one that does not answer is left out */
+	async readPlayers(busNames) {
+		const infos = []
 		for (const busName of busNames) {
-			seen.add(busName)
 			try {
-				const info = await this.readPlayerInfo(busName)
-				const existing = this.players.get(busName)
-				if (!existing || existing.status !== info.status || existing.identity !== info.identity ||
-					JSON.stringify(existing.metadata) !== JSON.stringify(info.metadata)) {
-					changed = true
-				}
-				this.players.set(busName, info)
+				infos.push(await this.readPlayerInfo(busName))
 			} catch (err) {
 				this.log('debug', `Failed to read MPRIS player ${busName}: ${err.message}`)
 			}
 		}
+		return infos
+	}
+
+	/** Takes over what the players report, drops the closed ones, tells the module if anything changed */
+	applyPlayers(busNames, infos) {
+		let changed = false
+
+		for (const info of infos) {
+			if (JSON.stringify(this.players.get(info.busName)) !== JSON.stringify(info)) {
+				changed = true
+			}
+			this.players.set(info.busName, info)
+		}
 
 		for (const busName of Array.from(this.players.keys())) {
-			if (!seen.has(busName)) {
+			if (!busNames.includes(busName)) {
 				this.players.delete(busName)
 				changed = true
 			}
@@ -250,7 +327,7 @@ class MprisManager extends EventEmitter {
 		await iface[method]()
 		// Give the player a moment then refresh so feedbacks/variables update quickly
 		setTimeout(() => {
-			this.refreshPlayers().catch(() => {})
+			this.refreshPlayers()
 		}, 150)
 	}
 

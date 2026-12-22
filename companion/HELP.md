@@ -63,7 +63,7 @@ Next track, Stop, Play, Pause. All use Auto.
 
 ## Troubleshooting
 
-**No players found** (the dropdown only offers Auto; the log shows `No MPRIS player found`, or
+**No players found** (the dropdown only offers Auto; a button press logs `No MPRIS player found`, or
 `… was not found` for a named player)
 
 - Start the player and some media; some players, such as browsers, appear only then.
@@ -71,9 +71,9 @@ Next track, Stop, Play, Pause. All use Auto.
 - Check that Companion runs as the same user, in the same session, as the player. A Companion
   system service under another user does not see your players.
 
-**Connection failure, or the module stops and restarts**
+**Connection failure**
 
 - The module cannot reach the D-Bus session bus; the Companion log names the error.
 - It uses `DBUS_SESSION_BUS_ADDRESS`, otherwise `$XDG_RUNTIME_DIR/bus`
   (`/run/user/<uid>/bus`). Check that the bus of your user exists there.
-- After fixing it, disable and enable the connection.
+- The module tries again every 5 seconds; there is nothing to restart.

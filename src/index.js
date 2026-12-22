@@ -18,19 +18,20 @@ class MprisInstance extends InstanceBase {
 			this.checkFeedbacks('playback_status')
 		})
 
+		this.mpris.on('connected', () => this.updateStatus(InstanceStatus.Ok))
+		this.mpris.on('disconnected', (err) => {
+			this.log('error', `No connection to the D-Bus session bus: ${err.message}`)
+			this.updateStatus(InstanceStatus.ConnectionFailure, err.message)
+		})
+
 		this.updateActions()
 		this.updateFeedbacks()
 		this.setVariableDefinitions(getVariableDefinitions())
 		this.updateVariableValues()
 		this.setPresetDefinitions(getPresetStructure(), getPresetDefinitions())
 
-		try {
-			await this.mpris.connect()
-			this.updateStatus(InstanceStatus.Ok)
-		} catch (err) {
-			this.log('error', `Failed to connect to D-Bus session bus: ${err.message}`)
-			this.updateStatus(InstanceStatus.ConnectionFailure, err.message)
-		}
+		this.updateStatus(InstanceStatus.Connecting)
+		this.mpris.connect()
 	}
 
 	async configUpdated(config) {

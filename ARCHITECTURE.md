@@ -15,7 +15,7 @@ over MPRIS, the D-Bus interface desktop media players share.
 |---|---|
 | `main.js` | Entry point Companion loads; hands over the instance class and its upgrade scripts, holds nothing of its own. |
 | `src/index.js` | The instance: starts and stops the player block, registers the definitions with Companion, refreshes them when the players change. |
-| `src/mpris.js` | The player block. The only file that talks to D-Bus: finds the players, keeps their state (name, playback state, title, artist, album), picks the player for "Auto", sends the commands. |
+| `src/mpris.js` | The player block. The only file that talks to D-Bus: finds the players, keeps their state (name, playback state, title, artist, album), picks the player for "Auto", sends the commands. Reconnects when the bus is lost. |
 | `src/actions.js` | What a button can do (play, pause, play/pause, stop, next, previous). |
 | `src/feedbacks.js` | How a button shows the playback state. |
 | `src/variables.js` | The texts a button can show (player, title, artist, album, state). |
@@ -66,7 +66,7 @@ over MPRIS, the D-Bus interface desktop media players share.
 | A new value a button can show | `src/mpris.js` (read it), `src/variables.js`, `demo/fakeMpris.js`, `companion/HELP.md` |
 | A new way a button shows state | `src/feedbacks.js`, `src/index.js` (re-check it when the players change), a preset if useful, `companion/HELP.md` |
 | A new field shared by actions and feedbacks | `src/choices.js` |
-| A module setting | `src/index.js` (the config fields) |
+| A module setting | `src/index.js` (the config fields), `companion/HELP.md` |
 | Another way to find or read players | `src/mpris.js` only |
 | A release | See `RELEASE.md` |
 
