@@ -15,7 +15,7 @@ over MPRIS, the D-Bus interface desktop media players share.
 |---|---|
 | `main.js` | Entry point Companion loads; hands over the instance class and its upgrade scripts, holds nothing of its own. |
 | `src/index.js` | The instance: starts and stops the player block, registers the definitions with Companion, refreshes them when the players change. |
-| `src/mpris.js` | The player block. The only file that talks to D-Bus: finds the players, keeps their state (name, playback state, title, artist, album), picks the player for "Auto", sends the commands. Reconnects when the bus is lost. |
+| `src/mpris.js` | The player block. The only file that talks to D-Bus: finds the players, keeps their state (name, playback state, title, artist, album), picks the player for "Auto", sends the commands. Follows the players' signals; reconnects when the bus is lost. |
 | `src/actions.js` | What a button can do (play, pause, play/pause, stop, next, previous). |
 | `src/feedbacks.js` | How a button shows the playback state. |
 | `src/variables.js` | The texts a button can show (player, title, artist, album, state). |

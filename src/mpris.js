@@ -7,6 +7,14 @@ const PLAYER_PATH = '/org/mpris/MediaPlayer2'
 const PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player'
 const ROOT_IFACE = 'org.mpris.MediaPlayer2'
 const PROPS_IFACE = 'org.freedesktop.DBus.Properties'
+const BUS_NAME = 'org.freedesktop.DBus'
+const BUS_PATH = '/org/freedesktop/DBus'
+
+// What the bus shall pass on: a player changed something, a player started or closed
+const SIGNAL_RULES = [
+	`type='signal',path='${PLAYER_PATH}',interface='${PROPS_IFACE}',member='PropertiesChanged'`,
+	`type='signal',sender='${BUS_NAME}',member='NameOwnerChanged',arg0namespace='org.mpris.MediaPlayer2'`,
+]
 
 const NEVER_PLAYED = { started: 0, played: 0, status: null }
 
@@ -15,9 +23,10 @@ const NEVER_PLAYED = { started: 0, played: 0, status: null }
 const INSTANCE_SUFFIX = /\.instance[\d_]+$/
 const ID_SEPARATOR = '|' // not allowed in bus names
 
-const POLL_MS = 2000
-const RECONNECT_MS = 5000
+// Signals carry every change; this only catches players that do not announce theirs, and a dead bus
+const RESYNC_MS = 10000
 const ANSWER_TIMEOUT_MS = 2000
+const RECONNECT_MS = 5000
 
 /** Whether the bus answered last time; unknown (null) until the first attempt ends */
 const Link = { UP: 'up', DOWN: 'down' }
@@ -44,7 +53,9 @@ class MprisManager extends EventEmitter {
 		this.tick = 0
 		this.activity = new Map() // busName -> { started, played, status }, see updateActivePlayer
 		this.link = null
-		this.pollTimer = null
+		this.resyncTimer = null
+		this.refresh = null // the running refresh
+		this.refreshAgain = false // something changed while it ran
 		this.reconnectTimer = null
 	}
 
@@ -69,8 +80,42 @@ class MprisManager extends EventEmitter {
 		})
 
 		this.bus = bus
-		this.pollTimer = setInterval(() => this.refreshPlayers(), POLL_MS)
+		this.resyncTimer = setInterval(() => this.refreshPlayers(), RESYNC_MS)
+		this.watchSignals(bus)
 		this.refreshPlayers()
+	}
+
+	/** Refreshes on every signal of a player, so buttons follow at once */
+	watchSignals(bus) {
+		bus.on('message', (msg) => {
+			if (bus === this.bus && this.isPlayerSignal(msg)) {
+				this.refreshPlayers()
+			}
+		})
+
+		for (const rule of SIGNAL_RULES) {
+			const addMatch = new dbus.Message({
+				destination: BUS_NAME,
+				path: BUS_PATH,
+				interface: BUS_NAME,
+				member: 'AddMatch',
+				signature: 's',
+				body: [rule],
+			})
+			bus.call(addMatch).catch((err) => this.log('warn', `No signals from the players: ${err.message}`))
+		}
+	}
+
+	isPlayerSignal(msg) {
+		if (msg.type !== dbus.MessageType.SIGNAL) {
+			return false
+		}
+
+		if (msg.member === 'NameOwnerChanged') {
+			return msg.body[0].startsWith(MPRIS_PREFIX)
+		}
+
+		return msg.path === PLAYER_PATH
 	}
 
 	openBus() {
@@ -115,7 +160,9 @@ class MprisManager extends EventEmitter {
 	}
 
 	closeBus() {
-		clearInterval(this.pollTimer)
+		clearInterval(this.resyncTimer)
+		this.refresh = null
+		this.refreshAgain = false
 		const bus = this.bus
 		this.bus = null
 
@@ -126,13 +173,29 @@ class MprisManager extends EventEmitter {
 		}
 	}
 
-	/** Reads all players. Never rejects: timers call it, and an unhandled error ends the module */
-	async refreshPlayers() {
-		try {
-			await this.readBus()
-		} catch (err) {
-			this.log('error', `Reading the players failed: ${err.stack}`)
+	/**
+	 * Reads all players; called while it runs, it reads once more afterwards, however often it was called.
+	 * Never rejects: timers call it, and an unhandled error ends the module
+	 */
+	refreshPlayers() {
+		if (this.refresh) {
+			this.refreshAgain = true
+			return this.refresh
 		}
+
+		const logError = (err) => this.log('error', `Reading the players failed: ${err.stack}`)
+		const refresh = this.readBus().catch(logError).then(() => {
+			// A lost bus has already cleared this refresh
+			if (refresh !== this.refresh) return
+
+			this.refresh = null
+			if (this.refreshAgain) {
+				this.refreshAgain = false
+				return this.refreshPlayers()
+			}
+		})
+		this.refresh = refresh
+		return refresh
 	}
 
 	async readBus() {
@@ -163,8 +226,8 @@ class MprisManager extends EventEmitter {
 	}
 
 	async listBusNames(bus) {
-		const dbusObj = await bus.getProxyObject('org.freedesktop.DBus', '/org/freedesktop/DBus')
-		const names = await dbusObj.getInterface('org.freedesktop.DBus').ListNames()
+		const dbusObj = await bus.getProxyObject(BUS_NAME, BUS_PATH)
+		const names = await dbusObj.getInterface(BUS_NAME).ListNames()
 		return names.filter((n) => n.startsWith(MPRIS_PREFIX))
 	}
 

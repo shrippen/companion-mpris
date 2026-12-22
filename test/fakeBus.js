@@ -1,4 +1,7 @@
 import EventEmitter from 'node:events'
+import dbus from 'dbus-next'
+
+const PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player'
 
 /**
  * Stands in for a dbus-next bus: answers what the player block asks.
@@ -8,7 +11,9 @@ class FakeBus extends EventEmitter {
 	constructor(players = {}) {
 		super()
 		this.players = players
+		this.rules = [] // the signals asked for
 		this.silent = new Set() // players that never answer
+		this.reads = 0 // how often the list of names was read
 		this.lost = null // the error every call fails with
 	}
 
@@ -30,7 +35,36 @@ class FakeBus extends EventEmitter {
 				return { value }
 			},
 		}
-		return { getInterface: () => ({ ...props, ListNames: async () => Object.keys(this.players) }) }
+		const ListNames = async () => {
+			this.reads++
+			return Object.keys(this.players)
+		}
+		return { getInterface: () => ({ ...props, ListNames }) }
+	}
+
+	/** The player block subscribes to signals with this */
+	async call(message) {
+		this.rules.push(message.body[0])
+	}
+
+	/** The player changes a property and announces it */
+	change(busName, property, value) {
+		this.players[busName][property] = value
+		this.announce('org.freedesktop.DBus.Properties', 'PropertiesChanged', [PLAYER_IFACE, {}, []])
+	}
+
+	start(busName, properties) {
+		this.players[busName] = properties
+		this.announce('org.freedesktop.DBus', 'NameOwnerChanged', [busName, '', ':1.7'], '/org/freedesktop/DBus')
+	}
+
+	close(busName) {
+		delete this.players[busName]
+		this.announce('org.freedesktop.DBus', 'NameOwnerChanged', [busName, ':1.7', ''], '/org/freedesktop/DBus')
+	}
+
+	announce(iface, member, body, path = '/org/mpris/MediaPlayer2') {
+		this.emit('message', { type: dbus.MessageType.SIGNAL, path, interface: iface, member, body })
 	}
 
 	disconnect() {}
