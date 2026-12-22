@@ -25,9 +25,10 @@ async function connect(t, players) {
 test('the bus is asked for the signals of players and of their start and end', async (t) => {
 	const { bus } = await connect(t, {})
 
-	assert.equal(bus.rules.length, 2)
+	assert.equal(bus.rules.length, 3)
 	assert.match(bus.rules[0], /PropertiesChanged/)
-	assert.match(bus.rules[1], /NameOwnerChanged/)
+	assert.match(bus.rules[1], /Seeked/)
+	assert.match(bus.rules[2], /NameOwnerChanged/)
 })
 
 test('a new playback status arrives without a poll', async (t) => {

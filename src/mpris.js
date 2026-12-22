@@ -10,9 +10,10 @@ const PROPS_IFACE = 'org.freedesktop.DBus.Properties'
 const BUS_NAME = 'org.freedesktop.DBus'
 const BUS_PATH = '/org/freedesktop/DBus'
 
-// What the bus shall pass on: a player changed something, a player started or closed
+// What the bus shall pass on: a player changed something, jumped within the track, a player started or closed
 const SIGNAL_RULES = [
 	`type='signal',path='${PLAYER_PATH}',interface='${PROPS_IFACE}',member='PropertiesChanged'`,
+	`type='signal',path='${PLAYER_PATH}',interface='${PLAYER_IFACE}',member='Seeked'`,
 	`type='signal',sender='${BUS_NAME}',member='NameOwnerChanged',arg0namespace='org.mpris.MediaPlayer2'`,
 ]
 
@@ -131,7 +132,8 @@ class MprisManager extends EventEmitter {
 		super()
 		this.log = log || (() => {})
 		this.bus = null
-		this.players = new Map() // busName -> { busName, identity, status, metadata, volume, shuffle, loop }
+		this.players = new Map() // busName -> { busName, identity, status, metadata, length, volume, shuffle, loop }
+		this.clocks = new Map() // busName -> { seconds, readAt, rate }, see getTime; none: no position
 		this.tick = 0
 		this.activity = new Map() // busName -> { started, played, status }, see updateActivePlayer
 		this.link = null
@@ -223,6 +225,7 @@ class MprisManager extends EventEmitter {
 
 		this.link = Link.DOWN
 		this.players.clear()
+		this.clocks.clear()
 		this.updateActivePlayer()
 		this.emit('players-changed')
 		this.emit('disconnected', err)
@@ -355,7 +358,9 @@ class MprisManager extends EventEmitter {
 	applyPlayers(busNames, infos, askedAt) {
 		let changed = false
 
-		for (const info of infos) {
+		for (const { clock, ...info } of infos) {
+			// Kept apart: the position moves all the time and is no change to tell about
+			this.clocks.set(info.busName, clock)
 			this.keepHeld(info, askedAt)
 			if (!isDeepStrictEqual(this.players.get(info.busName), info)) {
 				changed = true
@@ -366,6 +371,7 @@ class MprisManager extends EventEmitter {
 		for (const busName of Array.from(this.players.keys())) {
 			if (!busNames.includes(busName)) {
 				this.players.delete(busName)
+				this.clocks.delete(busName)
 				changed = true
 			}
 		}
@@ -413,6 +419,8 @@ class MprisManager extends EventEmitter {
 			identity,
 			status,
 			metadata,
+			length: this.lengthOf(metadata),
+			clock: await this.readClock(props),
 			volume: volume === null ? null : Math.round(volume * FULL_VOLUME),
 			shuffle,
 			loop,
@@ -427,6 +435,40 @@ class MprisManager extends EventEmitter {
 		} catch (e) {
 			return null
 		}
+	}
+
+	/** Where the track is now and how fast it runs; null if the player does not tell */
+	async readClock(props) {
+		const position = await this.readOptional(props, 'Position')
+		const readAt = Date.now()
+		if (position === null) {
+			return null
+		}
+
+		const rate = (await this.readOptional(props, 'Rate')) ?? 1
+		return { seconds: Number(position) / MICROSECONDS, readAt, rate }
+	}
+
+	/** Length of the track in seconds; null for a live stream or if it is missing */
+	lengthOf(metadata) {
+		const seconds = Number(metadata['mpris:length']) / MICROSECONDS
+		return seconds > 0 ? seconds : null
+	}
+
+	/**
+	 * Position and length of a player's track in seconds, null where unknown. Players do not announce
+	 * the position while they play, so it is counted on from the last reading:
+	 *   read 60 s at 12:00:00, rate 1 -> at 12:00:05 it is 65 s
+	 */
+	getTime(busName) {
+		const { length = null, status } = this.getPlayer(busName) ?? {}
+		const clock = this.clocks.get(busName)
+		if (!clock) {
+			return { position: null, length }
+		}
+
+		const passed = status === 'Playing' ? ((Date.now() - clock.readAt) / 1000) * clock.rate : 0
+		return { position: Math.max(0, Math.min(clock.seconds + passed, length ?? Infinity)), length }
 	}
 
 	unwrapMetadata(raw) {

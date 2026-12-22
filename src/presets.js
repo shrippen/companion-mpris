@@ -57,6 +57,7 @@ function volumeDial() {
 
 function getPresetDefinitions() {
 	return {
+		...simpleButton('countdown', 'Time remaining', '$(mpris:track_title)\n-$(mpris:track_remaining)', 'play_pause'),
 		play_pause: {
 			type: 'simple',
 			name: 'Play/Pause',
@@ -106,6 +107,11 @@ function getPresetStructure() {
 			id: 'transport',
 			name: 'MPRIS Transport Controls',
 			definitions: ['play_pause', 'previous', 'next', 'stop', 'play', 'pause'],
+		},
+		{
+			id: 'track',
+			name: 'MPRIS Track',
+			definitions: ['countdown'],
 		},
 		{
 			id: 'volume',

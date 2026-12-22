@@ -5,7 +5,7 @@ import { FakeMprisManager } from '../demo/fakeMpris.js'
 import { setStatus } from './helpers.js'
 
 // Methods only the demo has.
-const DEMO_ONLY = ['constructor', 'setTrack']
+const DEMO_ONLY = ['constructor', 'setTrack', 'setPosition', 'setStatus']
 
 // demo/patch.js copies these onto MprisManager: a renamed method would stay unpatched.
 // patch.js is not imported, it changes the prototype.
@@ -40,4 +40,17 @@ test('volume, shuffle and repeat work on the demo players', async () => {
 	assert.equal(player.volume, 30)
 	assert.equal(player.shuffle, true)
 	assert.equal(player.loop, Loop.TRACK)
+})
+
+test('seek moves the demo player, pause holds it', async (t) => {
+	t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+	const manager = new FakeMprisManager()
+	const busName = manager.resolveBusName('auto')
+
+	await manager.sendCommand(busName, Command.SEEK, 10)
+	t.mock.timers.tick(5000)
+	await manager.sendCommand(busName, Command.PAUSE)
+	t.mock.timers.tick(5000)
+
+	assert.equal(manager.getTime(busName).position, 15)
 })

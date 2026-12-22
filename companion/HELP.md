@@ -63,9 +63,14 @@ Variables follow the Auto player. `mpris` is the label of the connection; use yo
 | `$(mpris:track_title)` | Track title |
 | `$(mpris:track_artist)` | Track artists, comma-separated |
 | `$(mpris:track_album)` | Album |
+| `$(mpris:track_position)`, `$(mpris:track_length)`, `$(mpris:track_remaining)` | Position, length and time remaining, e.g. 1:05 |
+| `$(mpris:track_position_s)`, `$(mpris:track_length_s)`, `$(mpris:track_remaining_s)` | The same in seconds, for expressions |
+| `$(mpris:track_progress)` | Progress in percent |
 | `$(mpris:volume)` | Volume in percent; empty if the player has none |
 | `$(mpris:shuffle)` | On or Off; empty if the player has none |
 | `$(mpris:loop)` | None, Playlist or Track; empty if the player has none |
+
+The time variables are empty where the player does not tell; a live stream has no length.
 
 Changes show at once; players that do not announce them are checked every 10 seconds. While one
 player hangs, changes of the others take up to 4 seconds.
@@ -74,6 +79,8 @@ player hangs, changes of the others take up to 4 seconds.
 
 Category **MPRIS Transport Controls**: Play/Pause (green while playing), Previous track,
 Next track, Stop, Play, Pause.
+
+Category **MPRIS Track**: title with the time remaining (press: Play/Pause).
 
 Category **MPRIS Volume**: quieter, louder, and a dial (turn: volume, press: Play/Pause).
 

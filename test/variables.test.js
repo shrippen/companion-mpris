@@ -4,6 +4,16 @@ import { MprisManager } from '../src/mpris.js'
 import { computeVariableValues } from '../src/variables.js'
 import { addPlayer } from './helpers.js'
 
+const NO_TIME = {
+	track_position: '',
+	track_length: '',
+	track_remaining: '',
+	track_position_s: '',
+	track_length_s: '',
+	track_remaining_s: '',
+	track_progress: '',
+}
+
 /** The variable values with a single playing player that reports this metadata */
 function valuesFor(metadata) {
 	const manager = new MprisManager()
@@ -22,6 +32,7 @@ test('without a player the texts are empty and the state is Stopped', () => {
 		volume: '',
 		shuffle: '',
 		loop: '',
+		...NO_TIME,
 	})
 })
 
@@ -50,6 +61,7 @@ test('missing metadata gives empty texts', () => {
 		volume: '',
 		shuffle: '',
 		loop: '',
+		...NO_TIME,
 	})
 })
 

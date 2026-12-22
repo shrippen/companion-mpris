@@ -6,7 +6,7 @@ const DEMO_VOLUME = 60 // percent
 /**
  * Internal demo (screenshots only, never in the packaged module): no D-Bus, made-up players
  * that play the score of Studio Weber, the demo world shared by all shrippen projects
- * (demo/world.cjs, generated from shrippen.github.io/demo; do not edit it here). All commands but seek work on
+ * (demo/world.cjs, generated from shrippen.github.io/demo; do not edit it here). All commands work on
  * this in-memory state, so buttons, feedbacks and variables behave like with real players.
  */
 class FakeMprisManager extends MprisManager {
@@ -37,6 +37,8 @@ class FakeMprisManager extends MprisManager {
 		const count = this.tracks.length
 		player.index = ((index % count) + count) % count
 		const track = this.tracks[player.index]
+		player.length = track.length_s
+		this.setPosition(player, 0)
 		player.metadata = {
 			'xesam:title': track.title,
 			'xesam:artist': [this.album.artist],
@@ -44,6 +46,16 @@ class FakeMprisManager extends MprisManager {
 			'mpris:length': track.length_s * 1000000,
 			'mpris:trackid': `/demo/track/${player.index + 1}`,
 		}
+	}
+
+	setPosition(player, seconds) {
+		this.clocks.set(player.busName, { seconds, readAt: Date.now(), rate: 1 })
+	}
+
+	/** Holds or runs the position from where it is now */
+	setStatus(player, status) {
+		this.setPosition(player, this.getTime(player.busName).position)
+		player.status = status
 	}
 
 	connect() {
@@ -58,20 +70,21 @@ class FakeMprisManager extends MprisManager {
 	/** Volume, shuffle and loop: the player block has already noted the new value */
 	async writeField() {}
 
-	async callMethod(busName, method) {
+	async callMethod(busName, method, args) {
 		const player = this.players.get(busName)
 		switch (method) {
 			case 'PlayPause':
-				player.status = player.status === 'Playing' ? 'Paused' : 'Playing'
+				this.setStatus(player, player.status === 'Playing' ? 'Paused' : 'Playing')
 				break
 			case 'Play':
-				player.status = 'Playing'
+				this.setStatus(player, 'Playing')
 				break
 			case 'Pause':
-				player.status = 'Paused'
+				this.setStatus(player, 'Paused')
 				break
 			case 'Stop':
-				player.status = 'Stopped'
+				this.setStatus(player, 'Stopped')
+				this.setPosition(player, 0)
 				break
 			case 'Next':
 				this.setTrack(player, player.index + 1)
@@ -80,6 +93,7 @@ class FakeMprisManager extends MprisManager {
 				this.setTrack(player, player.index - 1)
 				break
 			case 'Seek':
+				this.setPosition(player, this.getTime(busName).position + Number(args[0]) / 1000000)
 				break
 			default:
 				throw new Error(`Unsupported MPRIS method: ${method}`)

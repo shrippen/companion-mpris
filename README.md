@@ -35,6 +35,8 @@ button does nothing; no other player takes its place.
 - `player_name` - name of the currently active player
 - `playback_status` - Playing / Paused / Stopped
 - `track_title`, `track_artist`, `track_album`
+- `track_position`, `track_length`, `track_remaining` as `m:ss`, the same with `_s`
+  in seconds, and `track_progress` in percent; empty if the player does not tell
 - `volume` (percent), `shuffle` (On / Off), `loop` (None / Playlist / Track); empty
   if the player does not offer it
 
@@ -42,7 +44,7 @@ button does nothing; no other player takes its place.
 
 The module ships ready-made presets under the **"MPRIS Transport Controls"**
 category: Play/Pause (with live feedback), Previous, Next, Stop, Play, Pause.
-**"MPRIS Volume"** has volume buttons and a dial, **"MPRIS Seek, Shuffle, Repeat"**
+**"MPRIS Track"** has a countdown, **"MPRIS Volume"** volume buttons and a dial, **"MPRIS Seek, Shuffle, Repeat"**
 the rest.
 Drag them onto a button from the connection's Presets tab.
 

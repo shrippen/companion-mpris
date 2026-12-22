@@ -20,7 +20,7 @@ function makeInstance() {
 		setFeedbackDefinitions: ignore,
 		setVariableDefinitions: ignore,
 		setPresetDefinitions: ignore,
-		setVariableValues: (values) => (instance.values = values),
+		setVariableValues: (values) => (instance.values = { ...instance.values, ...values }),
 		checkAllFeedbacks: ignore,
 		updateStatus: (status) => (instance.status = status),
 	})
@@ -28,7 +28,7 @@ function makeInstance() {
 
 /** Starts the module; every connection attempt takes the next entry: a bus, or an error to throw */
 async function start(t, attempts) {
-	t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
+	t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] })
 	t.mock.method(MprisManager.prototype, 'openBus', () => {
 		const next = attempts.shift()
 		if (next instanceof Error) {
@@ -154,4 +154,17 @@ test('after destroy nothing connects again', async (t) => {
 	t.mock.timers.tick(RETRY_MS)
 
 	assert.equal(attempts.length, 1)
+})
+
+test('the time variables move on by themselves and stop with the module', async (t) => {
+	const Metadata = { 'mpris:length': { value: 60000000n } }
+	const bus = new FakeBus({ [VLC]: { PlaybackStatus: 'Playing', Metadata, Position: 0n } })
+	const instance = await start(t, [bus])
+
+	t.mock.timers.tick(3000)
+	assert.equal(instance.values.track_remaining, '0:57')
+
+	await instance.destroy()
+	t.mock.timers.tick(3000)
+	assert.equal(instance.values.track_remaining, '0:57')
 })

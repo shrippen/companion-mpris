@@ -3,8 +3,11 @@ import { MprisManager } from './mpris.js'
 import { getActionDefinitions } from './actions.js'
 import { getFeedbackDefinitions } from './feedbacks.js'
 import { getPlayerChoices } from './choices.js'
-import { getVariableDefinitions, computeVariableValues } from './variables.js'
+import { getVariableDefinitions, computeVariableValues, computeTimeValues } from './variables.js'
 import { getPresetDefinitions, getPresetStructure } from './presets.js'
+
+// Twice a second, so that a countdown never skips a second
+const TIME_TICK_MS = 500
 
 class MprisInstance extends InstanceBase {
 	async init(config) {
@@ -31,6 +34,7 @@ class MprisInstance extends InstanceBase {
 
 		this.updateStatus(InstanceStatus.Connecting)
 		this.mpris.connect()
+		this.timeTimer = setInterval(() => this.updateTime(), TIME_TICK_MS)
 	}
 
 	async configUpdated(config) {
@@ -38,6 +42,7 @@ class MprisInstance extends InstanceBase {
 	}
 
 	async destroy() {
+		clearInterval(this.timeTimer)
 		if (this.mpris) {
 			this.mpris.destroy()
 		}
@@ -72,6 +77,16 @@ class MprisInstance extends InstanceBase {
 
 	updateFeedbacks() {
 		this.setFeedbackDefinitions(getFeedbackDefinitions(this))
+	}
+
+	/** Position and remaining time move on without a signal; sent only when a shown value changes */
+	updateTime() {
+		const values = computeTimeValues(this.mpris)
+		const shown = JSON.stringify(values)
+		if (shown === this.shownTime) return
+
+		this.shownTime = shown
+		this.setVariableValues(values)
 	}
 
 	updateVariableValues() {
