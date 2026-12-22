@@ -13,6 +13,7 @@ class FakeBus extends EventEmitter {
 		this.players = players
 		this.rules = [] // the signals asked for
 		this.silent = new Set() // players that never answer
+		this.undescribed = new Set() // players that do not say which interfaces they have, as Chrome
 		this.reads = 0 // how often the list of names was read
 		this.calls = [] // what the player was told
 		this.delay = 0 // ms until the player takes over a new value
@@ -20,7 +21,8 @@ class FakeBus extends EventEmitter {
 		this.lost = null // the error every call fails with
 	}
 
-	async getProxyObject(busName) {
+	/** xml: the caller's own description of the object; without it the player is asked for one */
+	async getProxyObject(busName, _path, xml) {
 		if (this.lost) {
 			throw this.lost
 		}
@@ -62,7 +64,15 @@ class FakeBus extends EventEmitter {
 			this.reads++
 			return Object.keys(this.players)
 		}
-		return { getInterface: () => ({ ...props, ...methods, Set, ListNames }) }
+		const all = Object.entries({ ...props, ...methods, Set, ListNames })
+		const isDescribed = (name) => (xml ? xml.includes(`"${name}"`) : !this.undescribed.has(busName))
+		const getInterface = (iface) => {
+			if (!isDescribed(iface)) {
+				throw new Error(`interface not found in proxy object: ${iface}`)
+			}
+			return Object.fromEntries(all.filter(([method]) => isDescribed(method)))
+		}
+		return { getInterface }
 	}
 
 	/** The player block subscribes to signals with this */

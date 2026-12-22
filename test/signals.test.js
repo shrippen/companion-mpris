@@ -95,6 +95,19 @@ test('a player that takes its name before it can answer is read again soon', asy
 	assert.deepEqual(seen, [['Playing']])
 })
 
+test('a player that knows none of its properties yet is read again soon', async (t) => {
+	const { bus, seen } = await connect(t, {})
+
+	bus.start(VLC, {})
+	await settle()
+	assert.deepEqual(seen, [])
+
+	bus.players[VLC] = { PlaybackStatus: 'Playing' }
+	t.mock.timers.tick(UNREAD_RETRY_MS)
+	await settle()
+	assert.deepEqual(seen, [['Playing']])
+})
+
 test('a name that never answers is not read again forever', async (t) => {
 	const { bus } = await connect(t, {})
 	const answer = bus.getProxyObject

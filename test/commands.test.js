@@ -40,6 +40,22 @@ test('seek sends microseconds, also backwards', async (t) => {
 	assert.deepEqual(bus.calls, [['Seek', 10000000n], ['Seek', -2500000n]])
 })
 
+test('a player that does not describe itself is read and told what to do', async (t) => {
+	const { bus, manager } = await connect(t, {})
+	bus.undescribed.add(OTHER)
+	bus.start(OTHER, { PlaybackStatus: 'Playing', Volume: 0.5 })
+	await settle()
+	assert.equal(manager.getPlayer(OTHER)?.status, 'Playing')
+
+	await manager.sendCommand(OTHER, Command.SEEK, 10)
+	await manager.sendCommand(OTHER, Command.SET_VOLUME, 30)
+
+	assert.deepEqual(bus.calls, [
+		['Seek', 10000000n],
+		['Set', 'Volume', 'd', 0.3],
+	])
+})
+
 test('volume is sent as 0 to 1 and stays in range', async (t) => {
 	const { bus, manager } = await connect(t, { Volume: 0.97 })
 

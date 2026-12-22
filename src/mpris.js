@@ -10,6 +10,28 @@ const PROPS_IFACE = 'org.freedesktop.DBus.Properties'
 const BUS_NAME = 'org.freedesktop.DBus'
 const BUS_PATH = '/org/freedesktop/DBus'
 
+// What the module uses of every player, as MPRIS fixes it. Not asked from the player: Chrome answers
+// with an empty description, and dbus-next then finds nothing to call
+const PLAYER_XML = `<node>
+	<interface name="${PROPS_IFACE}">
+		<method name="Get">
+			<arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="v" direction="out"/>
+		</method>
+		<method name="Set">
+			<arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="v" direction="in"/>
+		</method>
+	</interface>
+	<interface name="${PLAYER_IFACE}">
+		<method name="PlayPause"/>
+		<method name="Play"/>
+		<method name="Pause"/>
+		<method name="Stop"/>
+		<method name="Next"/>
+		<method name="Previous"/>
+		<method name="Seek"><arg type="x" direction="in"/></method>
+	</interface>
+</node>`
+
 // What the bus shall pass on: a player changed something, jumped within the track, a player started or closed
 const SIGNAL_RULES = [
 	`type='signal',path='${PLAYER_PATH}',interface='${PROPS_IFACE}',member='PropertiesChanged'`,
@@ -385,25 +407,24 @@ class MprisManager extends EventEmitter {
 		}
 	}
 
+	/** One interface of a player, to call its methods */
+	async getPlayerInterface(busName, iface) {
+		const obj = await this.bus.getProxyObject(busName, PLAYER_PATH, PLAYER_XML)
+		return obj.getInterface(iface)
+	}
+
 	async readPlayerInfo(busName) {
-		const obj = await this.bus.getProxyObject(busName, PLAYER_PATH)
-		const props = obj.getInterface(PROPS_IFACE)
+		const props = await this.getPlayerInterface(busName, PROPS_IFACE)
 
-		let identity = busName.slice(MPRIS_PREFIX.length)
-		try {
-			const identityVariant = await props.Get(ROOT_IFACE, 'Identity')
-			if (identityVariant?.value) identity = identityVariant.value
-		} catch (e) {
-			// some players omit Identity, fall back to bus name suffix
+		// Every player has both. One alone may be missing; without either it is not ready yet
+		const reportedIdentity = await this.readOptional(props, 'Identity', ROOT_IFACE)
+		const reportedStatus = await this.readOptional(props, 'PlaybackStatus')
+		if (reportedIdentity === null && reportedStatus === null) {
+			throw new Error('no answer about the player yet')
 		}
 
-		let status = 'Stopped'
-		try {
-			const statusVariant = await props.Get(PLAYER_IFACE, 'PlaybackStatus')
-			if (statusVariant?.value) status = statusVariant.value
-		} catch (e) {
-			// ignore
-		}
+		const identity = reportedIdentity || busName.slice(MPRIS_PREFIX.length)
+		const status = reportedStatus || 'Stopped'
 
 		let metadata = {}
 		try {
@@ -432,9 +453,9 @@ class MprisManager extends EventEmitter {
 	}
 
 	/** A property not every player has; null if it is missing */
-	async readOptional(props, name) {
+	async readOptional(props, name, iface = PLAYER_IFACE) {
 		try {
-			const variant = await props.Get(PLAYER_IFACE, name)
+			const variant = await props.Get(iface, name)
 			return variant?.value ?? null
 		} catch (e) {
 			return null
@@ -592,12 +613,8 @@ class MprisManager extends EventEmitter {
 	}
 
 	async callMethod(busName, method, args) {
-		const obj = await this.bus.getProxyObject(busName, PLAYER_PATH)
-		const iface = obj.getInterface(PLAYER_IFACE)
-		if (typeof iface[method] !== 'function') {
-			throw new Error(`Unsupported MPRIS method: ${method}`)
-		}
-		await iface[method](...args)
+		const player = await this.getPlayerInterface(busName, PLAYER_IFACE)
+		await player[method](...args)
 		this.refreshSoon()
 	}
 
@@ -643,8 +660,8 @@ class MprisManager extends EventEmitter {
 
 	async writeField(busName, field, to) {
 		const { property, signature, encode } = FIELDS[field]
-		const obj = await this.bus.getProxyObject(busName, PLAYER_PATH)
-		await obj.getInterface(PROPS_IFACE).Set(PLAYER_IFACE, property, new dbus.Variant(signature, encode(to)))
+		const props = await this.getPlayerInterface(busName, PROPS_IFACE)
+		await props.Set(PLAYER_IFACE, property, new dbus.Variant(signature, encode(to)))
 	}
 
 	/** For players that do not announce what a command changed */
