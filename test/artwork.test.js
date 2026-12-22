@@ -4,10 +4,12 @@ import http from 'node:http'
 import { Artwork } from '../src/artwork.js'
 import { getFeedbackDefinitions } from '../src/feedbacks.js'
 import { MprisManager } from '../src/mpris.js'
+import { FakeBus, settle } from './fakeBus.js'
 import { addPlayer } from './helpers.js'
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])
 const PNG = Buffer.from('\x89PNG\r\n\x1a\n', 'latin1')
+const WEBP = Buffer.from('RIFF\x04\0\0\0WEBPVP8 ', 'latin1')
 const TOO_LARGE = 6 * 1024 * 1024
 
 /** A web server on this machine that answers with this body; counts the requests */
@@ -27,9 +29,11 @@ const quiet = () => new Artwork(() => {})
 test('the format comes from the image, not from the server', async (t) => {
 	const jpeg = await serve(t, JPEG)
 	const png = await serve(t, PNG)
+	const webp = await serve(t, WEBP)
 
 	assert.equal(await quiet().get(jpeg.url), `data:image/jpeg;base64,${JPEG.toString('base64')}`)
 	assert.equal(await quiet().get(png.url), `data:image/png;base64,${PNG.toString('base64')}`)
+	assert.equal(await quiet().get(webp.url), `data:image/webp;base64,${WEBP.toString('base64')}`)
 })
 
 test('several buttons load a cover once', async (t) => {
@@ -82,4 +86,16 @@ test('the button shows the cover of its player, and stays as it is without one',
 	})
 	assert.deepEqual(await cover.callback({ options: { player: 'vlc' } }), {})
 	assert.deepEqual(await cover.callback({ options: { player: 'gone' } }), {})
+})
+
+test('the address of the cover comes from the player', async (t) => {
+	t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
+	const spotify = 'org.mpris.MediaPlayer2.spotify'
+	const Metadata = { 'mpris:artUrl': { value: 'https://example.org/cover' } }
+	const manager = new MprisManager()
+	manager.openBus = () => new FakeBus({ [spotify]: { PlaybackStatus: 'Playing', Metadata } })
+	manager.connect()
+	await settle()
+
+	assert.equal(manager.getPlayer(spotify).artUrl, 'https://example.org/cover')
 })

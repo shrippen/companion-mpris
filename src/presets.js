@@ -55,9 +55,9 @@ function volumeDial() {
 	return preset
 }
 
-/** Shows the cover, press plays or pauses */
+/** Shows the cover, press plays or pauses. The title tells what plays when there is no cover */
 function coverButton() {
-	const preset = simpleButton('cover', 'Cover', '', 'play_pause')
+	const preset = simpleButton('cover', 'Cover', '$(mpris:track_title)', 'play_pause')
 	preset.cover.feedbacks = [{ feedbackId: 'cover', options: { player: 'auto' } }]
 	return preset
 }

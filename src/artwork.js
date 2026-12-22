@@ -69,7 +69,7 @@ class Artwork {
 			return await loadImage(url)
 		} catch (err) {
 			this.#log('debug', `No cover from ${url.slice(0, 200)}: ${err.message}`)
-			// The network may be back later
+			// The next check of the button after this loads it again
 			setTimeout(() => this.#images.delete(url), RETRY_MS).unref()
 			return null
 		}
