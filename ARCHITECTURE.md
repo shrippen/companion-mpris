@@ -24,6 +24,7 @@ over MPRIS, the D-Bus interface desktop media players share.
 | `companion/` | The module's description for Companion (manifest) and its help page (`HELP.md`). |
 | `build-config.cjs` | Setting for building the package: keeps the D-Bus library out of the bundle. |
 | `demo/` | Made-up players for screenshots. Replaces the player block from outside; never in the package. |
+| `test/` | Tests (`npm test`), without D-Bus. |
 | `docs/` | The landing page. |
 | `scripts/` | Release helpers: release notes, the check that the demo is not in the package. |
 | `tools/` | The structure check, a synced copy from the rules repository. |
@@ -69,6 +70,8 @@ over MPRIS, the D-Bus interface desktop media players share.
 | Another way to find or read players | `src/mpris.js` only |
 | A release | See `RELEASE.md` |
 
+A change in behaviour comes with a test in `test/`.
+
 ## Known deviations
 
 - The player dropdown and the "resolve the wanted player, else stopped" path are written
@@ -84,4 +87,3 @@ over MPRIS, the D-Bus interface desktop media players share.
   proposes.
 - The demo depends on the inner function names of the player block and does not check that
   they still exist (`AUDIT.md`, finding 6).
-- There are no tests (`AUDIT.md`, finding 7).

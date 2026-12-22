@@ -32,7 +32,7 @@ D-Bus. A bug that matters is one the user notices on stage or at the desk:
   `ARCHITECTURE.md` lists, including `demo/fakeMpris.js`.
 - Player choice goes through `resolveBusName`: no second copy of the "Auto" rule.
 - A change to `src/mpris.js` that the demo replaces (`demo/patch.js`) still fits it.
-- There are no tests (`npm test` prints "no tests"): reason through the player-choice and
+- The tests (`npm test`) cover only part of the behaviour: reason through the player-choice and
   metadata paths for every case above and name the input that breaks.
 - GUI rule: the landing page `docs/index.html` uses Kante as it is, no own colours, fonts or
   sizes.
