@@ -99,7 +99,9 @@ const FIELDS = {
 
 /** Options may come from an expression, so anything can arrive here */
 function toNumber(value) {
-	const number = Number(value)
+	// Number('') is 0: an empty variable would mute the player
+	const isEmpty = String(value ?? '').trim() === ''
+	const number = isEmpty ? NaN : Number(value)
 	if (!Number.isFinite(number)) {
 		throw new Error(`"${value}" is not a number`)
 	}

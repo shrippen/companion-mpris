@@ -194,6 +194,15 @@ test('a player without the control, or a value that is no number, gives an error
 	assert.deepEqual(bus.calls, [])
 })
 
+test('an empty value does not mute the player', async (t) => {
+	const { bus, manager } = await connect(t, { Volume: 0.75 })
+
+	for (const empty of ['', ' ', null, undefined]) {
+		await assert.rejects(manager.sendCommand(VLC, Command.SET_VOLUME, empty), /not a number/)
+	}
+	assert.deepEqual(bus.calls, [])
+})
+
 test('a value the player refuses is taken back', async (t) => {
 	const { bus, manager, player } = await connect(t, { Volume: 0.5 })
 	bus.refuses = true
