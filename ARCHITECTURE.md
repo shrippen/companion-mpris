@@ -85,5 +85,5 @@ A change in behaviour comes with a test in `test/`.
   call it by its name as text (`AUDIT.md`, finding 3). To be solved through the player
   block's list of commands, not by naming MPRIS commands in the actions as the finding
   proposes.
-- The demo depends on the inner function names of the player block and does not check that
-  they still exist (`AUDIT.md`, finding 6).
+- The demo depends on the inner function names of the player block and does not check at its
+  start that they still exist (`AUDIT.md`, finding 6); only `test/demo.test.js` does.

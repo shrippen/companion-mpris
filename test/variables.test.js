@@ -22,6 +22,13 @@ test('without a player the texts are empty and the state is Stopped', () => {
 	})
 })
 
+test('title and album come from the metadata', () => {
+	const values = valuesFor({ 'xesam:title': 'Song', 'xesam:album': 'Record' })
+
+	assert.equal(values.track_title, 'Song')
+	assert.equal(values.track_album, 'Record')
+})
+
 test('a list of artists is joined with commas', () => {
 	assert.equal(valuesFor({ 'xesam:artist': ['A', 'B'] }).track_artist, 'A, B')
 })
