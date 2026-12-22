@@ -65,6 +65,9 @@ const LOOP_ORDER = [Loop.NONE, Loop.PLAYLIST, Loop.TRACK]
 const FULL_VOLUME = 100
 const MICROSECONDS = 1000000
 
+// Longer than any track. Chrome gives a live stream the largest number there is as its length
+const MAX_LENGTH_S = 30 * 24 * 3600
+
 // Fields of a player that can be set. null in the player: it does not offer this
 const FIELDS = {
 	volume: { property: 'Volume', signature: 'd', encode: (percent) => percent / FULL_VOLUME },
@@ -452,7 +455,7 @@ class MprisManager extends EventEmitter {
 	/** Length of the track in seconds; null for a live stream or if it is missing */
 	lengthOf(metadata) {
 		const seconds = Number(metadata['mpris:length']) / MICROSECONDS
-		return seconds > 0 ? seconds : null
+		return seconds > 0 && seconds <= MAX_LENGTH_S ? seconds : null
 	}
 
 	/**

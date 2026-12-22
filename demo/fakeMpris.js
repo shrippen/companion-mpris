@@ -49,7 +49,7 @@ class FakeMprisManager extends MprisManager {
 	}
 
 	setPosition(player, seconds) {
-		this.clocks.set(player.busName, { seconds, readAt: Date.now(), rate: 1 })
+		this.clocks.set(player.busName, { seconds: Math.max(0, seconds), readAt: Date.now(), rate: 1 })
 	}
 
 	/** Holds or runs the position from where it is now */

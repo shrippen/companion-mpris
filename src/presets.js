@@ -57,7 +57,7 @@ function volumeDial() {
 
 function getPresetDefinitions() {
 	return {
-		...simpleButton('countdown', 'Time remaining', '$(mpris:track_title)\n-$(mpris:track_remaining)', 'play_pause'),
+		...simpleButton('countdown', 'Time remaining', '$(mpris:track_title)\n$(mpris:track_remaining)', 'play_pause'),
 		play_pause: {
 			type: 'simple',
 			name: 'Play/Pause',

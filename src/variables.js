@@ -40,10 +40,10 @@ function clockText(seconds) {
 function computeTimeValues(mpris) {
 	const { position, length } = mpris.getTime(mpris.resolveBusName('auto'))
 
-	// Whole seconds first, so that position and remaining always add up to the length
+	// Whole seconds first, all rounded down: position and remaining add up to the length and end at 0
 	const whole = {
 		position: position === null ? null : Math.floor(position),
-		length: length === null ? null : Math.round(length),
+		length: length === null ? null : Math.floor(length),
 	}
 	const isComplete = position !== null && length !== null
 	whole.remaining = isComplete ? Math.max(0, whole.length - whole.position) : null

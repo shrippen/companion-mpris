@@ -88,6 +88,24 @@ test('a live stream has a position but no length, over an hour too', async (t) =
 	assert.equal(values().track_progress, '')
 })
 
+test('the length Chrome gives a live stream counts as none', async (t) => {
+	const Metadata = { 'mpris:length': { value: 2n ** 63n - 1n } }
+	const { values } = await connect(t, track(0, 5, { Metadata }))
+
+	assert.equal(values().track_position, '0:05')
+	assert.equal(values().track_length, '')
+	assert.equal(values().track_remaining, '')
+})
+
+test('the time remaining ends at zero, also with parts of a second', async (t) => {
+	const Metadata = { 'mpris:length': { value: 259600000n } }
+	const { values } = await connect(t, track(0, 258, { Metadata }))
+
+	t.mock.timers.tick(5000)
+
+	assert.equal(values().track_remaining, '0:00')
+})
+
 test('without a player or a position nothing is shown', async (t) => {
 	const { bus, values } = await connect(t, { PlaybackStatus: 'Playing' })
 	assert.equal(values().track_position, '')

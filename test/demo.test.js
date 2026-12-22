@@ -54,3 +54,14 @@ test('seek moves the demo player, pause holds it', async (t) => {
 
 	assert.equal(manager.getTime(busName).position, 15)
 })
+
+test('seek in the demo stops at the start of the track', async (t) => {
+	t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
+	const manager = new FakeMprisManager()
+	const busName = manager.resolveBusName('auto')
+
+	await manager.sendCommand(busName, Command.SEEK, -10)
+	t.mock.timers.tick(5000)
+
+	assert.equal(manager.getTime(busName).position, 5)
+})
