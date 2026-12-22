@@ -15,6 +15,7 @@ class FakeBus extends EventEmitter {
 		this.silent = new Set() // players that never answer
 		this.reads = 0 // how often the list of names was read
 		this.calls = [] // what the player was told
+		this.delay = 0 // ms until the player takes over a new value
 		this.refuses = false // the player rejects every new value
 		this.lost = null // the error every call fails with
 	}
@@ -47,6 +48,13 @@ class FakeBus extends EventEmitter {
 			this.calls.push(['Set', name, variant.signature, variant.value])
 			if (this.refuses) {
 				throw new Error('refused')
+			}
+			if (this.delay === Infinity) {
+				return
+			}
+			if (this.delay > 0) {
+				setTimeout(() => this.change(busName, name, variant.value), this.delay)
+				return
 			}
 			this.change(busName, name, variant.value)
 		}

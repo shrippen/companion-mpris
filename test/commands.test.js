@@ -8,10 +8,11 @@ import { FakeBus, settle } from './fakeBus.js'
 
 const VLC = 'org.mpris.MediaPlayer2.vlc'
 const COMMAND_REFRESH_MS = 150
+const HOLD_MS = 1000
 
 /** A connected player block with one player that has these properties */
 async function connect(t, properties) {
-	t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] })
+	t.mock.timers.enable({ apis: ['setInterval', 'setTimeout', 'Date'] })
 	const bus = new FakeBus({ [VLC]: { PlaybackStatus: 'Playing', ...properties } })
 	const manager = new MprisManager()
 	manager.openBus = () => bus
@@ -70,6 +71,49 @@ test('fast dial ticks add up', async (t) => {
 	await settle()
 
 	assert.equal(player().volume, 50)
+})
+
+test('dial ticks add up when the player takes over each value late', async (t) => {
+	const { bus, manager, player } = await connect(t, { Volume: 0.2 })
+	bus.delay = 50
+	const sent = () => bus.calls.map((call) => Math.round(call[3] * 100))
+
+	for (let i = 0; i < 10; i++) {
+		await manager.sendCommand(VLC, Command.CHANGE_VOLUME, 5)
+		t.mock.timers.tick(20)
+		await settle()
+	}
+	assert.deepEqual(sent(), [25, 30, 35, 40, 45, 50, 55, 60, 65, 70])
+
+	t.mock.timers.tick(HOLD_MS)
+	await settle()
+	assert.equal(player().volume, 70)
+})
+
+test('what the player made of a set value shows in the end', async (t) => {
+	const { bus, manager, player } = await connect(t, { Volume: 0.2 })
+	bus.delay = Infinity // takes the call, changes nothing
+
+	await manager.sendCommand(VLC, Command.SET_VOLUME, 80)
+	assert.equal(player().volume, 80)
+
+	bus.delay = 0
+	t.mock.timers.tick(HOLD_MS)
+	await settle()
+	assert.equal(player().volume, 20)
+})
+
+test('other values are taken over while a dial turns', async (t) => {
+	const { bus, manager, player } = await connect(t, { Volume: 0.2 })
+	bus.delay = 50
+
+	await manager.sendCommand(VLC, Command.CHANGE_VOLUME, 5)
+	bus.change(VLC, 'PlaybackStatus', 'Paused')
+	await manager.sendCommand(VLC, Command.CHANGE_VOLUME, 5)
+	await settle()
+
+	assert.equal(player().status, 'Paused')
+	assert.equal(player().volume, 30)
 })
 
 test('shuffle toggles and can be set', async (t) => {

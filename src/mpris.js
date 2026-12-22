@@ -32,6 +32,9 @@ const UNREAD_RETRIES = 10
 
 const ANSWER_TIMEOUT_MS = 2000
 const COMMAND_REFRESH_MS = 150
+
+// So long a value that was just set counts, whatever is read: players take it over with a delay
+const HOLD_MS = 1000
 const RECONNECT_MS = 5000
 
 /** Whether the bus answered last time; unknown (null) until the first attempt ends */
@@ -138,7 +141,8 @@ class MprisManager extends EventEmitter {
 		this.retryTimer = null
 		this.retriesLeft = UNREAD_RETRIES
 		this.reconnectTimer = null
-		this.writes = 0 // counts setField, see readBus
+		this.holds = new Map() // 'busName field' -> until when the set value counts, see setField
+		this.holdTimer = null
 	}
 
 	/**
@@ -247,6 +251,8 @@ class MprisManager extends EventEmitter {
 	closeBus() {
 		clearInterval(this.resyncTimer)
 		clearTimeout(this.retryTimer)
+		clearTimeout(this.holdTimer)
+		this.holds.clear()
 		this.refresh = null
 		this.refreshAgain = false
 		const bus = this.bus
@@ -305,15 +311,8 @@ class MprisManager extends EventEmitter {
 		}
 
 		// Read first, apply after: the bus may be lost or replaced while a player answers
-		const writes = this.writes
 		const infos = await this.readPlayers(busNames)
 		if (bus !== this.bus) return
-
-		// A button set something meanwhile: what was read is older, read again
-		if (writes !== this.writes) {
-			this.refreshAgain = true
-			return
-		}
 
 		this.applyPlayers(busNames, infos)
 		this.retryUnread(busNames)
@@ -356,6 +355,7 @@ class MprisManager extends EventEmitter {
 		let changed = false
 
 		for (const info of infos) {
+			this.keepHeld(info)
 			if (!isDeepStrictEqual(this.players.get(info.busName), info)) {
 				changed = true
 			}
@@ -554,7 +554,10 @@ class MprisManager extends EventEmitter {
 		this.refreshSoon()
 	}
 
-	/** Sets volume, shuffle or loop. Notes it at once: the next dial tick counts on from here */
+	/**
+	 * Sets volume, shuffle or loop. The value counts at once and for HOLD_MS, so that dial ticks add up
+	 * while the player still reports the ones before; then what the player reports counts again.
+	 */
 	async setField(busName, field, to) {
 		const player = this.getPlayer(busName)
 		if (player[field] === null) {
@@ -562,14 +565,29 @@ class MprisManager extends EventEmitter {
 		}
 
 		player[field] = to
-		this.writes++
+		this.holds.set(`${busName} ${field}`, Date.now() + HOLD_MS)
 		this.emit('players-changed')
 
 		try {
 			await this.writeField(busName, field, to)
-		} finally {
-			// Shows what the player made of it, also when it refused
+		} catch (err) {
+			this.holds.delete(`${busName} ${field}`)
 			this.refreshSoon()
+			throw err
+		}
+
+		clearTimeout(this.holdTimer)
+		this.holdTimer = setTimeout(() => this.refreshPlayers(), HOLD_MS)
+	}
+
+	/** Puts the values that were just set over the ones read */
+	keepHeld(info) {
+		const player = this.getPlayer(info.busName)
+		for (const field of Object.keys(FIELDS)) {
+			const until = this.holds.get(`${info.busName} ${field}`)
+			if (player && until > Date.now()) {
+				info[field] = player[field]
+			}
 		}
 	}
 

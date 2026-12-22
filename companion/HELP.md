@@ -15,7 +15,7 @@ Add the connection. There are no settings.
 
 ## Player selection
 
-Every action and the feedback have a **Player** dropdown.
+Every action and feedback has a **Player** dropdown.
 
 - **Auto** (default): the player that started playing last. When it pauses, Auto moves to
   another one that still plays, or stays if there is none. If none has played yet: the first one
@@ -78,7 +78,7 @@ Next track, Stop, Play, Pause.
 Category **MPRIS Volume**: quieter, louder, and a dial (turn: volume, press: Play/Pause).
 
 Category **MPRIS Seek, Shuffle, Repeat**: 10 seconds back and forward, Shuffle (green while on),
-Repeat (green while it repeats the playlist).
+Repeat (green while it repeats).
 
 All use Auto.
 

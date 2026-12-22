@@ -111,7 +111,7 @@ main.js                   Entrypoint, re-exports the instance class (ESM default
 src/index.js              InstanceBase subclass (lifecycle: init/destroy/configUpdated)
 src/mpris.js              D-Bus/MPRIS communication (player discovery, transport commands)
 src/actions.js            Action definitions (Play/Pause/Next/Previous/...)
-src/feedbacks.js          Feedback definitions (playback status)
+src/feedbacks.js          Feedback definitions (playback status, shuffle, repeat)
 src/variables.js          Variable definitions and values
 src/presets.js            Ready-made button presets
 src/choices.js            Shared player dropdown choices

@@ -36,17 +36,14 @@ function simpleButton(id, name, text, actionId, options = {}) {
 }
 
 /** A button that lights up while what it switches is on */
-function switchButton(id, name, text, action, feedback) {
+function switchButton(id, name, text, action, ...feedbacks) {
 	const [actionId, actionOptions] = action
-	const [feedbackId, feedbackOptions] = feedback
 	const preset = simpleButton(id, name, text, actionId, actionOptions)
-	preset[id].feedbacks = [
-		{
-			feedbackId,
-			options: { player: 'auto', ...feedbackOptions },
-			style: { bgcolor: COLOR_GREEN, color: COLOR_BLACK },
-		},
-	]
+	preset[id].feedbacks = feedbacks.map(([feedbackId, feedbackOptions]) => ({
+		feedbackId,
+		options: { player: 'auto', ...feedbackOptions },
+		style: { bgcolor: COLOR_GREEN, color: COLOR_BLACK },
+	}))
 	return preset
 }
 
@@ -98,6 +95,7 @@ function getPresetDefinitions() {
 			'REPEAT\n$(mpris:loop)',
 			['loop', { mode: Loop.NEXT_MODE }],
 			['loop', { mode: Loop.PLAYLIST }],
+			['loop', { mode: Loop.TRACK }],
 		),
 	}
 }
