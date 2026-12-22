@@ -54,7 +54,8 @@ Variables follow the Auto player. `mpris` is the label of the connection; use yo
 | `$(mpris:track_artist)` | Track artists, comma-separated |
 | `$(mpris:track_album)` | Album |
 
-Changes show at once; players that do not announce them are checked every 10 seconds.
+Changes show at once; players that do not announce them are checked every 10 seconds. While one
+player hangs, changes of the others take up to 4 seconds.
 
 ## Presets
 

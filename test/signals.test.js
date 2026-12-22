@@ -1,10 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import MprisInstance from '../src/index.js'
 import { MprisManager } from '../src/mpris.js'
 import { FakeBus, settle } from './fakeBus.js'
 
 const VLC = 'org.mpris.MediaPlayer2.vlc'
 const SPOTIFY = 'org.mpris.MediaPlayer2.spotify'
+const UNREAD_RETRY_MS = 500
 
 /** A connected player block; no timer runs unless the test ticks it */
 async function connect(t, players) {
@@ -70,4 +72,63 @@ test('a burst of signals is read once more, not once each', async (t) => {
 
 	assert.equal(bus.reads - before, 2)
 	assert.ok(seen.length > 0)
+})
+
+test('a player that takes its name before it can answer is read again soon', async (t) => {
+	const { bus, seen } = await connect(t, {})
+	const answer = bus.getProxyObject
+	bus.getProxyObject = async (busName) => {
+		if (busName === VLC) {
+			throw new Error('no such object')
+		}
+		return answer.call(bus, busName)
+	}
+
+	bus.start(VLC, { PlaybackStatus: 'Playing' })
+	await settle()
+	assert.deepEqual(seen, [])
+
+	bus.getProxyObject = answer
+	t.mock.timers.tick(UNREAD_RETRY_MS)
+	await settle()
+	assert.deepEqual(seen, [['Playing']])
+})
+
+test('a name that never answers is not read again forever', async (t) => {
+	const { bus } = await connect(t, {})
+	const answer = bus.getProxyObject
+	bus.getProxyObject = async (busName) => {
+		if (busName === VLC) {
+			throw new Error('no such object')
+		}
+		return answer.call(bus, busName)
+	}
+
+	bus.start(VLC, {})
+	for (let i = 0; i < 15; i++) {
+		await settle()
+		t.mock.timers.tick(UNREAD_RETRY_MS)
+	}
+	const before = bus.reads
+	t.mock.timers.tick(UNREAD_RETRY_MS)
+	await settle()
+
+	assert.equal(bus.reads, before)
+})
+
+test('actions and feedbacks are registered again only for other players', async (t) => {
+	const { bus, manager } = await connect(t, { [VLC]: { PlaybackStatus: 'Playing' } })
+	const instance = Object.create(MprisInstance.prototype)
+	let registered = 0
+	Object.assign(instance, { mpris: manager, setActionDefinitions: () => registered++, setFeedbackDefinitions: () => {} })
+	manager.on('players-changed', () => instance.updateChoices())
+
+	instance.updateChoices()
+	bus.change(VLC, 'PlaybackStatus', 'Paused')
+	await settle()
+	assert.equal(registered, 1)
+
+	bus.start(SPOTIFY, { PlaybackStatus: 'Paused' })
+	await settle()
+	assert.equal(registered, 2)
 })

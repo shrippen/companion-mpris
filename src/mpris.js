@@ -23,8 +23,13 @@ const NEVER_PLAYED = { started: 0, played: 0, status: null }
 const INSTANCE_SUFFIX = /\.instance[\d_]+$/
 const ID_SEPARATOR = '|' // not allowed in bus names
 
-// Signals carry every change; this only catches players that do not announce theirs, and a dead bus
+// Signals carry the changes; this only catches players that do not announce theirs, and a dead bus
 const RESYNC_MS = 10000
+
+// Some players take their name before they can answer, and announce nothing when they can
+const UNREAD_RETRY_MS = 500
+const UNREAD_RETRIES = 10
+
 const ANSWER_TIMEOUT_MS = 2000
 const RECONNECT_MS = 5000
 
@@ -56,6 +61,8 @@ class MprisManager extends EventEmitter {
 		this.resyncTimer = null
 		this.refresh = null // the running refresh
 		this.refreshAgain = false // something changed while it ran
+		this.retryTimer = null
+		this.retriesLeft = UNREAD_RETRIES
 		this.reconnectTimer = null
 	}
 
@@ -88,9 +95,12 @@ class MprisManager extends EventEmitter {
 	/** Refreshes on every signal of a player, so buttons follow at once */
 	watchSignals(bus) {
 		bus.on('message', (msg) => {
-			if (bus === this.bus && this.isPlayerSignal(msg)) {
-				this.refreshPlayers()
+			if (bus !== this.bus || !this.isPlayerSignal(msg)) {
+				return
 			}
+
+			this.retriesLeft = UNREAD_RETRIES
+			this.refreshPlayers()
 		})
 
 		for (const rule of SIGNAL_RULES) {
@@ -161,6 +171,7 @@ class MprisManager extends EventEmitter {
 
 	closeBus() {
 		clearInterval(this.resyncTimer)
+		clearTimeout(this.retryTimer)
 		this.refresh = null
 		this.refreshAgain = false
 		const bus = this.bus
@@ -223,6 +234,18 @@ class MprisManager extends EventEmitter {
 		if (bus !== this.bus) return
 
 		this.applyPlayers(busNames, infos)
+		this.retryUnread(busNames)
+	}
+
+	/** Reads again soon when a player is there but has never answered; gives up after a few times */
+	retryUnread(busNames) {
+		clearTimeout(this.retryTimer)
+		if (this.retriesLeft === 0 || busNames.every((busName) => this.players.has(busName))) {
+			return
+		}
+
+		this.retriesLeft--
+		this.retryTimer = setTimeout(() => this.refreshPlayers(), UNREAD_RETRY_MS)
 	}
 
 	async listBusNames(bus) {
