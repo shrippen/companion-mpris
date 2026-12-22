@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { MprisManager } from '../src/mpris.js'
-import { addPlayer } from './helpers.js'
+import { addPlayer, setStatus } from './helpers.js'
 
 test('auto prefers the playing player over a paused one', () => {
 	const manager = new MprisManager()
@@ -21,6 +21,49 @@ test('auto takes the first player when none plays', () => {
 
 test('no player resolves to null', () => {
 	assert.equal(new MprisManager().resolveBusName('auto'), null)
+})
+
+test('auto stays with the player that was paused last', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, 'first', 'Paused')
+	addPlayer(manager, 'second', 'Playing')
+
+	setStatus(manager, 'second', 'Paused')
+
+	assert.equal(manager.resolveBusName('auto'), 'second')
+})
+
+test('auto follows the player that started last', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, 'first', 'Playing')
+	addPlayer(manager, 'second', 'Paused')
+
+	setStatus(manager, 'second', 'Playing')
+
+	assert.equal(manager.resolveBusName('auto'), 'second')
+})
+
+test('auto goes back to the player that still plays, and stays there', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, 'first', 'Playing')
+	addPlayer(manager, 'second', 'Playing')
+
+	setStatus(manager, 'second', 'Paused')
+	assert.equal(manager.resolveBusName('auto'), 'first')
+
+	setStatus(manager, 'first', 'Paused')
+	assert.equal(manager.resolveBusName('auto'), 'first')
+})
+
+test('auto takes the first player when the active one closed', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, 'first', 'Paused')
+	addPlayer(manager, 'second', 'Playing')
+
+	manager.players.delete('second')
+	manager.updateActivePlayer()
+
+	assert.equal(manager.resolveBusName('auto'), 'first')
 })
 
 test('a chosen playing player wins over an earlier playing one', () => {

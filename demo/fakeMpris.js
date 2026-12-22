@@ -19,6 +19,7 @@ class FakeMprisManager extends MprisManager {
 			this.players.set(busName, { busName, identity: p.identity, status: p.status, index, metadata: {} })
 		}
 		for (const player of this.players.values()) this.setTrack(player, player.index)
+		this.updateActivePlayer()
 	}
 
 	setTrack(player, index) {
@@ -70,6 +71,7 @@ class FakeMprisManager extends MprisManager {
 			default:
 				throw new Error(`Unsupported MPRIS method: ${method}`)
 		}
+		this.updateActivePlayer()
 		this.emit('players-changed')
 	}
 }

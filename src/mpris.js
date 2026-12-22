@@ -17,6 +17,8 @@ class MprisManager extends EventEmitter {
 		this.log = log || (() => {})
 		this.bus = null
 		this.players = new Map() // busName -> { busName, identity, status, metadata }
+		this.activeBusName = null // the player "Auto" means, see updateActivePlayer
+		this.playingBusNames = new Set() // who played at the last update
 		this.pollTimer = null
 	}
 
@@ -92,6 +94,7 @@ class MprisManager extends EventEmitter {
 		}
 
 		if (changed) {
+			this.updateActivePlayer()
 			this.emit('players-changed')
 		}
 	}
@@ -150,12 +153,35 @@ class MprisManager extends EventEmitter {
 			return this.players.has(requested) ? requested : null
 		}
 
-		// auto: prefer a currently playing player, otherwise the first known one
-		const all = this.listPlayers()
-		const playing = all.find((p) => p.status === 'Playing')
-		if (playing) return playing.busName
-		if (all.length > 0) return all[0].busName
-		return null
+		// auto: the active player, otherwise the first known one
+		return this.activeBusName ?? this.listPlayers()[0]?.busName ?? null
+	}
+
+	/**
+	 * Follows who is active, after every change of the players: the one that started last, else one
+	 * that still plays. When nothing plays, the last active one stays, so Play resumes what was paused.
+	 *   A plays, B starts -> B;  B pauses -> A;  A pauses -> A;  A closes -> none
+	 */
+	updateActivePlayer() {
+		const playing = this.listPlayers()
+			.filter((p) => p.status === 'Playing')
+			.map((p) => p.busName)
+		const started = playing.find((busName) => !this.playingBusNames.has(busName))
+		this.playingBusNames = new Set(playing)
+
+		if (started) {
+			this.activeBusName = started
+			return
+		}
+
+		if (playing.length > 0 && !playing.includes(this.activeBusName)) {
+			this.activeBusName = playing[0]
+			return
+		}
+
+		if (!this.players.has(this.activeBusName)) {
+			this.activeBusName = null
+		}
 	}
 
 	getPlayer(busName) {

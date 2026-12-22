@@ -12,6 +12,7 @@ MprisManager.prototype.connect = async function () {
 	// Borrow the demo players from a FakeMprisManager (its constructor fills them).
 	const fake = new FakeMprisManager(this.log)
 	this.players = fake.players
+	this.updateActivePlayer()
 	this.tracks = fake.tracks
 	this.album = fake.album
 	return init.call(this)

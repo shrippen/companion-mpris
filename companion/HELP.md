@@ -17,7 +17,8 @@ Add the connection. There are no settings.
 
 Every action and the feedback have a **Player** dropdown.
 
-- **Auto** (default): the player that is playing, otherwise the first one found.
+- **Auto** (default): the player that started playing last. After a pause it stays with that
+  player; if none has played yet, the first one found.
 - A named player: only that player. While it is not running, the button does nothing and its
   status is Stopped. Some players (e.g. browsers) appear as a new entry after a restart; select
   it again.

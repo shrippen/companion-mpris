@@ -14,8 +14,8 @@ it talks to MPRIS directly via [`dbus-next`](https://www.npmjs.com/package/dbus-
 - **Previous track**
 
 Every action has a "Player" dropdown. It defaults to **Auto**, which picks the
-currently playing player automatically (or the first one found, if none is
-playing). You can also target a specific player, e.g. when several are running
+player that started playing last and stays with it after a pause (or the first
+one found, if none has played yet). You can also target a specific player, e.g. when several are running
 at once (Spotify + a browser tab, etc.). While that player is not running, the
 button does nothing; no other player takes its place.
 
