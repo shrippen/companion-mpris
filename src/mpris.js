@@ -7,6 +7,8 @@ const PLAYER_IFACE = 'org.mpris.MediaPlayer2.Player'
 const ROOT_IFACE = 'org.mpris.MediaPlayer2'
 const PROPS_IFACE = 'org.freedesktop.DBus.Properties'
 
+const NEVER_PLAYED = { started: 0, played: 0, status: null }
+
 /**
  * Talks to whatever MPRIS-compatible media players are on the session bus
  * and keeps a lightweight cache of which ones exist and their playback state.
@@ -166,7 +168,7 @@ class MprisManager extends EventEmitter {
 		this.activity = new Map()
 
 		for (const { busName, status } of this.listPlayers()) {
-			const last = before.get(busName) ?? { started: 0, played: 0, status: null }
+			const last = before.get(busName) ?? NEVER_PLAYED
 			const playing = status === 'Playing'
 			this.activity.set(busName, {
 				started: playing && last.status !== 'Playing' ? this.tick : last.started,
@@ -181,7 +183,8 @@ class MprisManager extends EventEmitter {
 	 * plays, the one that played last, so Play resumes what was paused; else the first.
 	 */
 	pickActive(players) {
-		const rank = (p) => this.activity.get(p.busName)
+		// A player that is just being read has no entry yet
+		const rank = (p) => this.activity.get(p.busName) ?? NEVER_PLAYED
 		const isPlaying = (p) => Number(p.status === 'Playing')
 
 		const sorted = players.toSorted(

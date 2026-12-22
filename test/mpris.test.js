@@ -66,6 +66,16 @@ test('auto takes the first player when the active one closed', () => {
 	assert.equal(manager.resolveBusName('auto'), 'first')
 })
 
+test('auto works while a new player is still being read', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, 'known', 'Paused')
+
+	// refreshPlayers has added it, but not yet ranked it
+	manager.players.set('new', { busName: 'new', identity: 'New', status: 'Paused', metadata: {} })
+
+	assert.equal(manager.resolveBusName('auto'), 'known')
+})
+
 test('a chosen playing player wins over an earlier playing one', () => {
 	const manager = new MprisManager()
 	addPlayer(manager, 'first', 'Playing')
