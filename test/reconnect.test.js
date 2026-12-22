@@ -94,6 +94,32 @@ test('a player that never answers does not hold up the others', async (t) => {
 	assert.equal(instance.values.playback_status, 'Playing')
 })
 
+test('metadata with a nested 64-bit number is read like any other', async (t) => {
+	const Metadata = { 'x:nested': { value: [1n, 2n] } }
+	const bus = new FakeBus({ [SPOTIFY]: { PlaybackStatus: 'Paused', Metadata }, [VLC]: { PlaybackStatus: 'Playing' } })
+	const instance = await start(t, [bus])
+
+	bus.players[VLC].PlaybackStatus = 'Paused'
+	await instance.mpris.refreshPlayers()
+
+	assert.equal(instance.mpris.getPlayer(VLC).status, 'Paused')
+})
+
+test('an error while the module takes over the players is logged, not thrown', async (t) => {
+	const bus = new FakeBus({ [VLC]: { PlaybackStatus: 'Playing' } })
+	const instance = await start(t, [bus])
+	const logged = []
+	instance.mpris.log = (level) => logged.push(level)
+	instance.setVariableValues = () => {
+		throw new Error('broken')
+	}
+
+	bus.players[VLC].PlaybackStatus = 'Paused'
+	await instance.mpris.refreshPlayers()
+
+	assert.deepEqual(logged, ['error'])
+})
+
 test('a bus that never answers counts as lost', async (t) => {
 	const bus = new FakeBus()
 	bus.getProxyObject = () => new Promise(() => {})

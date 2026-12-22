@@ -1,5 +1,6 @@
 import dbus from 'dbus-next'
 import EventEmitter from 'events'
+import { isDeepStrictEqual } from 'node:util'
 
 const MPRIS_PREFIX = 'org.mpris.MediaPlayer2.'
 const PLAYER_PATH = '/org/mpris/MediaPlayer2'
@@ -125,7 +126,16 @@ class MprisManager extends EventEmitter {
 		}
 	}
 
+	/** Reads all players. Never rejects: timers call it, and an unhandled error ends the module */
 	async refreshPlayers() {
+		try {
+			await this.readBus()
+		} catch (err) {
+			this.log('error', `Reading the players failed: ${err.stack}`)
+		}
+	}
+
+	async readBus() {
 		const bus = this.bus
 		if (!bus) return
 
@@ -178,7 +188,7 @@ class MprisManager extends EventEmitter {
 		let changed = false
 
 		for (const info of infos) {
-			if (JSON.stringify(this.players.get(info.busName)) !== JSON.stringify(info)) {
+			if (!isDeepStrictEqual(this.players.get(info.busName), info)) {
 				changed = true
 			}
 			this.players.set(info.busName, info)
