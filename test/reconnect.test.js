@@ -6,7 +6,9 @@ import { MprisManager } from '../src/mpris.js'
 import { FakeBus, settle } from './fakeBus.js'
 
 const VLC = 'org.mpris.MediaPlayer2.vlc'
+const SPOTIFY = 'org.mpris.MediaPlayer2.spotify'
 const RETRY_MS = 5000
+const ANSWER_TIMEOUT_MS = 2000
 
 /** The module outside Companion: keeps the last status, ignores the definitions */
 function makeInstance() {
@@ -78,6 +80,44 @@ test('a call that fails without an error event counts as lost too', async (t) =>
 	await instance.mpris.refreshPlayers()
 
 	assert.equal(instance.status, InstanceStatus.ConnectionFailure)
+})
+
+test('a player that never answers does not hold up the others', async (t) => {
+	const bus = new FakeBus({ [SPOTIFY]: { PlaybackStatus: 'Paused' }, [VLC]: { PlaybackStatus: 'Playing' } })
+	bus.silent.add(SPOTIFY)
+
+	const instance = await start(t, [bus])
+	assert.equal(instance.status, InstanceStatus.Ok)
+
+	t.mock.timers.tick(ANSWER_TIMEOUT_MS)
+	await settle()
+	assert.equal(instance.values.playback_status, 'Playing')
+})
+
+test('a bus that never answers counts as lost', async (t) => {
+	const bus = new FakeBus()
+	bus.getProxyObject = () => new Promise(() => {})
+
+	const instance = await start(t, [bus])
+	t.mock.timers.tick(ANSWER_TIMEOUT_MS)
+	await settle()
+
+	assert.equal(instance.status, InstanceStatus.ConnectionFailure)
+})
+
+test('a bus lost while a player answers does not bring its players back', async (t) => {
+	const bus = new FakeBus({ [VLC]: { PlaybackStatus: 'Playing' } })
+	const instance = await start(t, [bus])
+
+	const readPlayerInfo = instance.mpris.readPlayerInfo
+	instance.mpris.readPlayerInfo = async (busName) => {
+		const info = await readPlayerInfo.call(instance.mpris, busName)
+		bus.emit('error', new Error('closed'))
+		return info
+	}
+	await instance.mpris.refreshPlayers()
+
+	assert.deepEqual(instance.mpris.listPlayers(), [])
 })
 
 test('after destroy nothing connects again', async (t) => {

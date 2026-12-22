@@ -8,6 +8,7 @@ class FakeBus extends EventEmitter {
 	constructor(players = {}) {
 		super()
 		this.players = players
+		this.silent = new Set() // players that never answer
 		this.lost = null // the error every call fails with
 	}
 
@@ -18,6 +19,10 @@ class FakeBus extends EventEmitter {
 
 		const props = {
 			Get: async (_iface, name) => {
+				if (this.silent.has(busName)) {
+					await new Promise(() => {})
+				}
+
 				const value = this.players[busName]?.[name]
 				if (value === undefined) {
 					throw new Error(`no property ${name}`)

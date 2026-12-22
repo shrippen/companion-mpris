@@ -16,9 +16,19 @@ const ID_SEPARATOR = '|' // not allowed in bus names
 
 const POLL_MS = 2000
 const RECONNECT_MS = 5000
+const ANSWER_TIMEOUT_MS = 2000
 
 /** Whether the bus answered last time; unknown (null) until the first attempt ends */
 const Link = { UP: 'up', DOWN: 'down' }
+
+/** Fails when the other side does not answer in time; D-Bus itself waits forever */
+function withTimeout(promise) {
+	let timer
+	const timeout = new Promise((_, reject) => {
+		timer = setTimeout(() => reject(new Error(`no answer within ${ANSWER_TIMEOUT_MS} ms`)), ANSWER_TIMEOUT_MS)
+	})
+	return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
 
 /**
  * Talks to whatever MPRIS-compatible media players are on the session bus
@@ -121,7 +131,7 @@ class MprisManager extends EventEmitter {
 
 		let busNames
 		try {
-			busNames = await this.listBusNames(bus)
+			busNames = await withTimeout(this.listBusNames(bus))
 		} catch (err) {
 			if (bus === this.bus) {
 				this.loseBus(err)
@@ -129,14 +139,16 @@ class MprisManager extends EventEmitter {
 			return
 		}
 
-		// Read first, apply after: the bus may be lost or replaced while a player answers
-		const infos = await this.readPlayers(busNames)
 		if (bus !== this.bus) return
-
 		if (this.link !== Link.UP) {
 			this.link = Link.UP
 			this.emit('connected')
 		}
+
+		// Read first, apply after: the bus may be lost or replaced while a player answers
+		const infos = await this.readPlayers(busNames)
+		if (bus !== this.bus) return
+
 		this.applyPlayers(busNames, infos)
 	}
 
@@ -148,15 +160,17 @@ class MprisManager extends EventEmitter {
 
 	/** What each player reports; one that does not answer is left out */
 	async readPlayers(busNames) {
-		const infos = []
-		for (const busName of busNames) {
+		const reads = busNames.map(async (busName) => {
 			try {
-				infos.push(await this.readPlayerInfo(busName))
+				return await withTimeout(this.readPlayerInfo(busName))
 			} catch (err) {
 				this.log('debug', `Failed to read MPRIS player ${busName}: ${err.message}`)
+				return null
 			}
-		}
-		return infos
+		})
+
+		const infos = await Promise.all(reads)
+		return infos.filter((info) => info !== null)
 	}
 
 	/** Takes over what the players report, drops the closed ones, tells the module if anything changed */
