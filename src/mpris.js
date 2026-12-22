@@ -12,6 +12,7 @@ const NEVER_PLAYED = { started: 0, played: 0, status: null }
 // Browsers and second windows add a number that changes with every start:
 // org.mpris.MediaPlayer2.firefox.instance_1_94, org.mpris.MediaPlayer2.vlc.instance7389
 const INSTANCE_SUFFIX = /\.instance[\d_]+$/
+const ID_SEPARATOR = '|' // not allowed in bus names
 
 /**
  * Talks to whatever MPRIS-compatible media players are on the session bus
@@ -152,24 +153,32 @@ class MprisManager extends EventEmitter {
 		return Array.from(this.players.values())
 	}
 
-	/** The part of a bus name that stays the same when the player restarts; what a button saves */
-	stableId(busName) {
-		return busName.replace(INSTANCE_SUFFIX, '')
+	/**
+	 * What a button saves for a player, the same after its restart: the bus name, for one with an
+	 * instance number the name without it plus the identity. Chrome and Tidal are both "chromium":
+	 *   org.mpris.MediaPlayer2.chromium.instance4711 -> org.mpris.MediaPlayer2.chromium|Tidal
+	 */
+	playerId({ busName, identity }) {
+		const app = busName.replace(INSTANCE_SUFFIX, '')
+		return app === busName ? busName : `${app}${ID_SEPARATOR}${identity}`
 	}
 
-	/** The running instance of a player saved with another instance number, or with none */
+	/** The active running instance of a player saved by playerId, or by 1.0.0 with an old number */
 	findInstance(requested) {
-		const id = this.stableId(requested)
-		const instances = this.listPlayers().filter((p) => this.stableId(p.busName) === id)
+		const [savedName, identity] = requested.split(ID_SEPARATOR)
+		const app = savedName.replace(INSTANCE_SUFFIX, '')
+		const instances = this.listPlayers().filter((p) => p.busName.replace(INSTANCE_SUFFIX, '') === app)
 
-		const best =
-			instances.find((p) => p.busName === this.activeBusName) ??
-			instances.find((p) => p.status === 'Playing') ??
-			instances[0]
-		return best?.busName ?? null
+		if (identity) {
+			return this.pickActive(instances.filter((p) => p.identity === identity))?.busName ?? null
+		}
+
+		// No identity saved: only when there is no doubt which program is meant
+		const programs = new Set(instances.map((p) => p.identity))
+		return programs.size === 1 ? this.pickActive(instances).busName : null
 	}
 
-	/** Resolves a requested player (stable id, bus name, '' or 'auto') to a bus name, null if it is not running */
+	/** Resolves a requested player (id from playerId, bus name, '' or 'auto') to a bus name, null if it is not running */
 	resolveBusName(requested) {
 		// A chosen player is never replaced by another: a Spotify button must not pause the browser
 		if (requested && requested !== 'auto') {

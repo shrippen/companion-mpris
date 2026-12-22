@@ -3,9 +3,9 @@ function getPlayerChoices(mpris) {
 	const choices = [{ id: 'auto', label: 'Auto (last active player)' }]
 	const offered = new Set()
 
-	// Two Firefox windows are one entry: their instance numbers do not survive a restart
+	// Two Firefox instances are one entry: their numbers do not survive a restart
 	for (const p of mpris.listPlayers()) {
-		const id = mpris.stableId(p.busName)
+		const id = mpris.playerId(p)
 		if (offered.has(id)) {
 			continue
 		}

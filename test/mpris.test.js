@@ -103,50 +103,73 @@ test('a command for a player that is not running reaches no other player', async
 })
 
 const FIREFOX = 'org.mpris.MediaPlayer2.firefox'
+const CHROMIUM = 'org.mpris.MediaPlayer2.chromium'
+const VLC = 'org.mpris.MediaPlayer2.vlc'
 
 test('a chosen player is found again with a new instance number', () => {
 	const manager = new MprisManager()
-	addPlayer(manager, `${FIREFOX}.instance_1_207`, 'Paused')
+	addPlayer(manager, `${FIREFOX}.instance_1_207`, 'Paused', {}, 'Firefox')
 
-	// Saved by 1.0.0 with the old number, and as the dropdown saves it now
+	assert.equal(manager.resolveBusName(`${FIREFOX}|Firefox`), `${FIREFOX}.instance_1_207`)
+	// As 1.0.0 saved it, with the old number
 	assert.equal(manager.resolveBusName(`${FIREFOX}.instance_1_94`), `${FIREFOX}.instance_1_207`)
-	assert.equal(manager.resolveBusName(FIREFOX), `${FIREFOX}.instance_1_207`)
 })
 
 test('an instance that still runs is taken as chosen', () => {
 	const manager = new MprisManager()
-	addPlayer(manager, `${FIREFOX}.instance1`, 'Playing')
-	addPlayer(manager, `${FIREFOX}.instance2`, 'Paused')
+	addPlayer(manager, `${FIREFOX}.instance1`, 'Playing', {}, 'Firefox')
+	addPlayer(manager, `${FIREFOX}.instance2`, 'Paused', {}, 'Firefox')
 
 	assert.equal(manager.resolveBusName(`${FIREFOX}.instance2`), `${FIREFOX}.instance2`)
 })
 
-test('of several instances the active one is taken, else a playing one', () => {
+test('programs that share a bus name are told apart by their identity', () => {
 	const manager = new MprisManager()
-	addPlayer(manager, `${FIREFOX}.instance1`, 'Paused')
-	addPlayer(manager, `${FIREFOX}.instance2`, 'Playing')
-	assert.equal(manager.resolveBusName(FIREFOX), `${FIREFOX}.instance2`)
+	addPlayer(manager, `${CHROMIUM}.instance10`, 'Paused', {}, 'Chrome')
+	addPlayer(manager, `${CHROMIUM}.instance20`, 'Playing', {}, 'Tidal')
 
-	addPlayer(manager, 'org.mpris.MediaPlayer2.vlc', 'Playing')
-	assert.equal(manager.resolveBusName(FIREFOX), `${FIREFOX}.instance2`)
+	assert.equal(manager.resolveBusName(`${CHROMIUM}|Chrome`), `${CHROMIUM}.instance10`)
+	assert.equal(manager.resolveBusName(`${CHROMIUM}|Spotify`), null)
+	assert.equal(manager.resolveBusName(`${CHROMIUM}.instance9`), null)
+})
+
+test('of several instances the one that starts last is taken', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, `${FIREFOX}.instance1`, 'Playing', {}, 'Firefox')
+	addPlayer(manager, `${FIREFOX}.instance2`, 'Playing', {}, 'Firefox')
+
+	assert.equal(manager.resolveBusName(`${FIREFOX}|Firefox`), `${FIREFOX}.instance2`)
+})
+
+test('a paused instance is resumed, also when another program started meanwhile', () => {
+	const manager = new MprisManager()
+	addPlayer(manager, `${FIREFOX}.instance1`, 'Paused', {}, 'Firefox')
+	addPlayer(manager, `${FIREFOX}.instance2`, 'Playing', {}, 'Firefox')
+	addPlayer(manager, VLC, 'Playing')
+
+	setStatus(manager, `${FIREFOX}.instance2`, 'Paused')
+
+	assert.equal(manager.resolveBusName(`${FIREFOX}|Firefox`), `${FIREFOX}.instance2`)
 })
 
 test('a player whose name only starts the same is not taken', () => {
 	const manager = new MprisManager()
-	addPlayer(manager, `${FIREFOX}_dev.instance1`, 'Playing')
+	addPlayer(manager, `${FIREFOX}_dev.instance1`, 'Playing', {}, 'Firefox')
 
-	assert.equal(manager.resolveBusName(FIREFOX), null)
+	assert.equal(manager.resolveBusName(`${FIREFOX}|Firefox`), null)
 })
 
-test('the dropdown offers each player once, without its instance number', () => {
+test('the dropdown offers each program once, without its instance number', () => {
 	const manager = new MprisManager()
-	addPlayer(manager, `${FIREFOX}.instance_1_94`, 'Playing', {}, 'Firefox')
-	addPlayer(manager, `${FIREFOX}.instance_1_95`, 'Playing', {}, 'Firefox')
-	addPlayer(manager, 'org.mpris.MediaPlayer2.vlc', 'Playing', {}, 'VLC')
+	addPlayer(manager, `${CHROMIUM}.instance1`, 'Playing', {}, 'Chrome')
+	addPlayer(manager, `${CHROMIUM}.instance2`, 'Playing', {}, 'Chrome')
+	addPlayer(manager, `${CHROMIUM}.instance3`, 'Playing', {}, 'Tidal')
+	addPlayer(manager, VLC, 'Playing', {}, 'VLC')
 
 	assert.deepEqual(getPlayerChoices(manager).slice(1), [
-		{ id: FIREFOX, label: 'Firefox' },
-		{ id: 'org.mpris.MediaPlayer2.vlc', label: 'VLC' },
+		{ id: `${CHROMIUM}|Chrome`, label: 'Chrome' },
+		{ id: `${CHROMIUM}|Tidal`, label: 'Tidal' },
+		{ id: VLC, label: 'VLC' },
 	])
 })
 
