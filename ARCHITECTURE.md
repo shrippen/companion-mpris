@@ -15,9 +15,10 @@ over MPRIS, the D-Bus interface desktop media players share.
 |---|---|
 | `main.js` | Entry point Companion loads; hands over the instance class and its upgrade scripts, holds nothing of its own. |
 | `src/index.js` | The instance: starts and stops the player block, registers the definitions with Companion, refreshes them when the players change. |
-| `src/mpris.js` | The player block. The only file that talks to D-Bus: finds the players, keeps their state (name, playback state, title, artist, album, position, length, volume, shuffle, repeat), picks the player for "Auto", sends the commands. Follows the players' signals; reconnects when the bus is lost. |
+| `src/mpris.js` | The player block. The only file that talks to D-Bus: finds the players, keeps their state (name, playback state, title, artist, album, position, length, address of the cover, volume, shuffle, repeat), picks the player for "Auto", sends the commands. Follows the players' signals; reconnects when the bus is lost. |
+| `src/artwork.js` | Loads the cover of a track from the web and keeps the last few. |
 | `src/actions.js` | What a button can do (play, pause, play/pause, stop, next, previous, seek, volume, shuffle, repeat). |
-| `src/feedbacks.js` | How a button shows the playback state, shuffle and repeat. |
+| `src/feedbacks.js` | How a button shows the playback state, shuffle, repeat and the cover. |
 | `src/variables.js` | The texts a button can show (player, title, artist, album, position and time remaining, state, volume, shuffle, repeat). |
 | `src/presets.js` | Ready-made buttons built from the actions, feedbacks and variables above. |
 | `src/choices.js` | What the definitions share: the list of players to choose from. |
@@ -38,7 +39,8 @@ over MPRIS, the D-Bus interface desktop media players share.
                             ▼      ▼                ▼
    definitions: actions, feedbacks,       src/mpris.js ─► D-Bus (the players)
    variables, presets, choices ─────────►  (the player block)
-                  ask it and tell it what to do
+        │         ask it and tell it what to do
+        └─► src/artwork.js ─► the web (covers)
 ```
 
 - Only `src/mpris.js` knows D-Bus and MPRIS names: the metadata keys, the words for the
@@ -47,9 +49,10 @@ over MPRIS, the D-Bus interface desktop media players share.
   it for players and state and tells it what to do, in these terms.
 - A command is one entry in the player block's list of commands and goes through its one
   command function; there is no function per command.
-- Only `src/index.js` knows the Companion lifecycle. It creates the player block and gives
-  the definitions access to it.
-- The definitions use the player block and `choices.js`, never D-Bus and never each other,
+- Only `src/index.js` knows the Companion lifecycle. It creates the player block and
+  the artwork loader and gives the definitions access to them.
+- `src/artwork.js` knows only addresses of images: no player, no D-Bus, no Companion.
+- The definitions use the player block, `choices.js` and the artwork loader, never D-Bus and never each other,
   except that presets name actions, feedbacks and variables by their ids.
 - Which player "Auto" means, and what happens when no player is found, is decided once,
   in the player block.
@@ -65,6 +68,7 @@ over MPRIS, the D-Bus interface desktop media players share.
 | A new transport command (e.g. shuffle) | `src/mpris.js` (the list of commands), `src/actions.js`, a preset in `src/presets.js`, `demo/fakeMpris.js`, `companion/HELP.md` |
 | A new value a button can show | `src/mpris.js` (read it), `src/variables.js`, `demo/fakeMpris.js`, `companion/HELP.md` |
 | A new way a button shows state | `src/feedbacks.js`, `src/index.js` (re-check it when the players change), a preset if useful, `companion/HELP.md` |
+| Another source or format of covers | `src/artwork.js` |
 | A new field shared by actions and feedbacks | `src/choices.js` |
 | A module setting | `src/index.js` (the config fields), `companion/HELP.md` |
 | Another way to find or read players | `src/mpris.js` only |

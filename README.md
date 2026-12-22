@@ -28,6 +28,8 @@ button does nothing; no other player takes its place.
 
 - **Playback status** - colors the button based on whether the selected player
   is in a given state (Playing / Paused / Stopped).
+- **Cover** - shows the cover of the current track, if the player gives a web address
+  for it (e.g. Spotify). Covers stored as files (browsers, VLC) are not shown.
 - **Shuffle**, **Repeat** - color the button while the player shuffles or repeats.
 
 ## Variables
@@ -44,7 +46,7 @@ button does nothing; no other player takes its place.
 
 The module ships ready-made presets under the **"MPRIS Transport Controls"**
 category: Play/Pause (with live feedback), Previous, Next, Stop, Play, Pause.
-**"MPRIS Track"** has a countdown, **"MPRIS Volume"** volume buttons and a dial, **"MPRIS Seek, Shuffle, Repeat"**
+**"MPRIS Track"** has the cover and a countdown, **"MPRIS Volume"** volume buttons and a dial, **"MPRIS Seek, Shuffle, Repeat"**
 the rest.
 Drag them onto a button from the connection's Presets tab.
 
@@ -112,6 +114,7 @@ companion/HELP.md         Help page Companion shows for the connection
 main.js                   Entrypoint, re-exports the instance class (ESM default export)
 src/index.js              InstanceBase subclass (lifecycle: init/destroy/configUpdated)
 src/mpris.js              D-Bus/MPRIS communication (player discovery, transport commands)
+src/artwork.js            Loads the cover of the current track
 src/actions.js            Action definitions (Play/Pause/Next/Previous/...)
 src/feedbacks.js          Feedback definitions (playback status, shuffle, repeat)
 src/variables.js          Variable definitions and values

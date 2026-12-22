@@ -52,6 +52,10 @@ Stopped. With no player found, the status is Stopped. Default style: black text 
 
 **Repeat**: while the player repeats the playlist, the track or nothing.
 
+**Cover**: shows the cover of the current track on the button (PNG, JPEG or WebP). It works for
+players that give a web address, e.g. Spotify. Browsers and VLC give a file on the disk, which
+the module may not read; the button then stays as it is.
+
 ## Variables
 
 Variables follow the Auto player. `mpris` is the label of the connection; use yours.
@@ -80,7 +84,7 @@ player hangs, changes of the others take up to 4 seconds.
 Category **MPRIS Transport Controls**: Play/Pause (green while playing), Previous track,
 Next track, Stop, Play, Pause.
 
-Category **MPRIS Track**: title with the time remaining (press: Play/Pause).
+Category **MPRIS Track**: cover (press: Play/Pause) and title with the time remaining (press: Play/Pause).
 
 Category **MPRIS Volume**: quieter, louder, and a dial (turn: volume, press: Play/Pause).
 

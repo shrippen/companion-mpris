@@ -135,7 +135,7 @@ class MprisManager extends EventEmitter {
 		super()
 		this.log = log || (() => {})
 		this.bus = null
-		this.players = new Map() // busName -> { busName, identity, status, metadata, length, volume, shuffle, loop }
+		this.players = new Map() // busName -> { busName, identity, status, metadata, length, artUrl, volume, shuffle, loop }
 		this.clocks = new Map() // busName -> { seconds, readAt, rate }, see getTime; none: no position
 		this.tick = 0
 		this.activity = new Map() // busName -> { started, played, status }, see updateActivePlayer
@@ -423,6 +423,7 @@ class MprisManager extends EventEmitter {
 			status,
 			metadata,
 			length: this.lengthOf(metadata),
+			artUrl: metadata['mpris:artUrl'] || null,
 			clock: await this.readClock(props),
 			volume: volume === null ? null : Math.round(volume * FULL_VOLUME),
 			shuffle,

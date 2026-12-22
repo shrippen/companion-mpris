@@ -55,6 +55,13 @@ function volumeDial() {
 	return preset
 }
 
+/** Shows the cover, press plays or pauses */
+function coverButton() {
+	const preset = simpleButton('cover', 'Cover', '', 'play_pause')
+	preset.cover.feedbacks = [{ feedbackId: 'cover', options: { player: 'auto' } }]
+	return preset
+}
+
 function getPresetDefinitions() {
 	return {
 		...simpleButton('countdown', 'Time remaining', '$(mpris:track_title)\n$(mpris:track_remaining)', 'play_pause'),
@@ -88,6 +95,7 @@ function getPresetDefinitions() {
 		...simpleButton('seek_forward', 'Seek forward', `+${SEEK_STEP_S} s`, 'seek', { seconds: SEEK_STEP_S }),
 		...simpleButton('volume_down', 'Volume down', 'VOL -', 'change_volume', { change: -VOLUME_STEP }),
 		...simpleButton('volume_up', 'Volume up', 'VOL +', 'change_volume', { change: VOLUME_STEP }),
+		...coverButton(),
 		...volumeDial(),
 		...switchButton('shuffle', 'Shuffle', 'SHUFFLE', ['shuffle', { mode: Shuffle.TOGGLE }], ['shuffle', {}]),
 		...switchButton(
@@ -111,7 +119,7 @@ function getPresetStructure() {
 		{
 			id: 'track',
 			name: 'MPRIS Track',
-			definitions: ['countdown'],
+			definitions: ['cover', 'countdown'],
 		},
 		{
 			id: 'volume',

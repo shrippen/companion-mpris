@@ -45,6 +45,17 @@ function getFeedbackDefinitions(self) {
 				return status === feedback.options.status
 			},
 		},
+		cover: {
+			type: 'advanced',
+			name: 'Cover',
+			description: 'Show the cover of the current track on the button',
+			options: [playerField],
+			affectedProperties: ['png64'],
+			callback: async (feedback) => {
+				const image = await self.artwork.get(findPlayer(feedback)?.artUrl)
+				return image ? { png64: image } : {}
+			},
+		},
 		shuffle: {
 			type: 'boolean',
 			name: 'Shuffle',

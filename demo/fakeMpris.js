@@ -24,6 +24,7 @@ class FakeMprisManager extends MprisManager {
 				status: p.status,
 				index,
 				metadata: {},
+				artUrl: null,
 				volume: DEMO_VOLUME,
 				shuffle: false,
 				loop: Loop.NONE,

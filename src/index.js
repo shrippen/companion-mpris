@@ -1,5 +1,6 @@
 import { InstanceBase, InstanceStatus } from '@companion-module/base'
 import { MprisManager } from './mpris.js'
+import { Artwork } from './artwork.js'
 import { getActionDefinitions } from './actions.js'
 import { getFeedbackDefinitions } from './feedbacks.js'
 import { getPlayerChoices } from './choices.js'
@@ -13,6 +14,8 @@ class MprisInstance extends InstanceBase {
 	async init(config) {
 		this.config = config
 		this.mpris = new MprisManager((level, msg) => this.log(level, msg))
+
+		this.artwork = new Artwork((level, msg) => this.log(level, msg))
 
 		this.mpris.on('players-changed', () => {
 			// Player list / status changed: rebuild dropdown choices if needed and refresh state
