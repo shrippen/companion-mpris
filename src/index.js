@@ -1,36 +1,43 @@
 import { InstanceBase, InstanceStatus } from '@companion-module/base'
 import { MprisManager } from './mpris.js'
+import { Artwork } from './artwork.js'
 import { getActionDefinitions } from './actions.js'
 import { getFeedbackDefinitions } from './feedbacks.js'
-import { getVariableDefinitions, computeVariableValues } from './variables.js'
+import { getPlayerChoices } from './choices.js'
+import { getVariableDefinitions, computeVariableValues, computeTimeValues } from './variables.js'
 import { getPresetDefinitions, getPresetStructure } from './presets.js'
+
+// Twice a second, so that a countdown never skips a second
+const TIME_TICK_MS = 500
 
 class MprisInstance extends InstanceBase {
 	async init(config) {
 		this.config = config
 		this.mpris = new MprisManager((level, msg) => this.log(level, msg))
 
+		this.artwork = new Artwork((level, msg) => this.log(level, msg))
+
 		this.mpris.on('players-changed', () => {
-			// Player list / status changed: rebuild dropdown choices and refresh state
-			this.updateActions()
-			this.updateFeedbacks()
+			// Player list / status changed: rebuild dropdown choices if needed and refresh state
+			this.updateChoices()
 			this.updateVariableValues()
-			this.checkFeedbacks('playback_status')
+			this.checkAllFeedbacks()
 		})
 
-		this.updateActions()
-		this.updateFeedbacks()
+		this.mpris.on('connected', () => this.updateStatus(InstanceStatus.Ok))
+		this.mpris.on('disconnected', (err) => {
+			this.log('error', `No connection to the D-Bus session bus: ${err.message}`)
+			this.updateStatus(InstanceStatus.ConnectionFailure, err.message)
+		})
+
+		this.updateChoices()
 		this.setVariableDefinitions(getVariableDefinitions())
 		this.updateVariableValues()
 		this.setPresetDefinitions(getPresetStructure(), getPresetDefinitions())
 
-		try {
-			await this.mpris.connect()
-			this.updateStatus(InstanceStatus.Ok)
-		} catch (err) {
-			this.log('error', `Failed to connect to D-Bus session bus: ${err.message}`)
-			this.updateStatus(InstanceStatus.ConnectionFailure, err.message)
-		}
+		this.updateStatus(InstanceStatus.Connecting)
+		this.mpris.connect()
+		this.timeTimer = setInterval(() => this.updateTime(), TIME_TICK_MS)
 	}
 
 	async configUpdated(config) {
@@ -38,6 +45,7 @@ class MprisInstance extends InstanceBase {
 	}
 
 	async destroy() {
+		clearInterval(this.timeTimer)
 		if (this.mpris) {
 			this.mpris.destroy()
 		}
@@ -56,12 +64,32 @@ class MprisInstance extends InstanceBase {
 		]
 	}
 
+	/** Registers actions and feedbacks again only when other players are offered, not on every track */
+	updateChoices() {
+		const offered = JSON.stringify(getPlayerChoices(this.mpris))
+		if (offered === this.offeredPlayers) return
+
+		this.offeredPlayers = offered
+		this.updateActions()
+		this.updateFeedbacks()
+	}
+
 	updateActions() {
 		this.setActionDefinitions(getActionDefinitions(this))
 	}
 
 	updateFeedbacks() {
 		this.setFeedbackDefinitions(getFeedbackDefinitions(this))
+	}
+
+	/** Position and remaining time move on without a signal; sent only when a shown value changes */
+	updateTime() {
+		const values = computeTimeValues(this.mpris)
+		const shown = JSON.stringify(values)
+		if (shown === this.shownTime) return
+
+		this.shownTime = shown
+		this.setVariableValues(values)
 	}
 
 	updateVariableValues() {

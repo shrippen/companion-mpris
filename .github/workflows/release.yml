@@ -1,5 +1,5 @@
 # Release on tag v*: build the module package and attach it to the GitHub release.
-#   tag = package.json version ──► npm ci, npm run package (postpackage: no demo inside)
+#   tag = package.json version ──► npm ci, npm test, npm run package (postpackage: no demo inside)
 #   ──► notes from CHANGELOG.md (scripts/release-notes.sh) ──► GitHub release + generic-mpris-X.Y.Z.tgz
 # GitHub only ("Gitea prüft, GitHub veröffentlicht"): Gitea releases get tag and notes, never files.
 # The if keeps the job off Gitea, which runs .github/workflows/ while .gitea/workflows/ does not exist.
@@ -46,6 +46,7 @@ jobs:
         run: |
           corepack enable
           npm ci
+          npm test
           npm run package
 
       - name: GitHub release

@@ -12,27 +12,42 @@ it talks to MPRIS directly via [`dbus-next`](https://www.npmjs.com/package/dbus-
 - **Stop**
 - **Next track**
 - **Previous track**
+- **Seek** - forward or back by a number of seconds
+- **Set volume**, **Change volume** - in percent; Change volume suits a dial
+- **Shuffle** - toggle, on, off
+- **Repeat** - next mode, off, playlist, track
 
 Every action has a "Player" dropdown. It defaults to **Auto**, which picks the
-currently playing player automatically (or the first one found, if none is
-playing). You can also target a specific player, e.g. when several are running
-at once (Spotify + a browser tab, etc.).
+player that started playing last. When it pauses, Auto moves to another one that
+still plays, or stays if there is none. If none has played yet, it picks the
+first one found. You can also target a specific player, e.g. when several are running
+at once (Spotify + a browser tab, etc.). While that player is not running, the
+button does nothing; no other player takes its place.
 
 ## Feedback
 
 - **Playback status** - colors the button based on whether the selected player
   is in a given state (Playing / Paused / Stopped).
+- **Cover** - shows the cover of the current track, if the player gives a web address
+  for it (e.g. Spotify). Covers stored as files (browsers, VLC) are not shown.
+- **Shuffle**, **Repeat** - color the button while the player shuffles or repeats.
 
 ## Variables
 
 - `player_name` - name of the currently active player
 - `playback_status` - Playing / Paused / Stopped
 - `track_title`, `track_artist`, `track_album`
+- `track_position`, `track_length`, `track_remaining` as `m:ss`, the same with `_s`
+  in seconds, and `track_progress` in percent; empty if the player does not tell
+- `volume` (percent), `shuffle` (On / Off), `loop` (None / Playlist / Track); empty
+  if the player does not offer it
 
 ## Presets
 
 The module ships ready-made presets under the **"MPRIS Transport Controls"**
 category: Play/Pause (with live feedback), Previous, Next, Stop, Play, Pause.
+**"MPRIS Track"** has the cover and a countdown, **"MPRIS Volume"** volume buttons and a dial, **"MPRIS Seek, Shuffle, Repeat"**
+the rest.
 Drag them onto a button from the connection's Presets tab.
 
 ## Installation
@@ -84,7 +99,8 @@ npm install
 node -e "
 import('./src/mpris.js').then(async ({ MprisManager }) => {
   const m = new MprisManager(console.log)
-  await m.connect()
+  m.on('disconnected', console.error)
+  m.connect()
   setTimeout(() => console.log(m.listPlayers()), 1000)
 })
 "
@@ -94,11 +110,13 @@ import('./src/mpris.js').then(async ({ MprisManager }) => {
 
 ```
 companion/manifest.json   Module manifest (metadata, entrypoint)
+companion/HELP.md         Help page Companion shows for the connection
 main.js                   Entrypoint, re-exports the instance class (ESM default export)
 src/index.js              InstanceBase subclass (lifecycle: init/destroy/configUpdated)
 src/mpris.js              D-Bus/MPRIS communication (player discovery, transport commands)
+src/artwork.js            Loads the cover of the current track
 src/actions.js            Action definitions (Play/Pause/Next/Previous/...)
-src/feedbacks.js          Feedback definitions (playback status)
+src/feedbacks.js          Feedback definitions (playback status, shuffle, repeat)
 src/variables.js          Variable definitions and values
 src/presets.js            Ready-made button presets
 src/choices.js            Shared player dropdown choices

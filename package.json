@@ -6,7 +6,7 @@
 	"license": "MIT",
 	"private": true,
 	"scripts": {
-		"test": "echo \"no tests\"",
+		"test": "node --test \"test/*.test.js\"",
 		"package": "companion-module-build --ignore-license-rules",
 		"postpackage": "scripts/check-package.sh"
 	},
