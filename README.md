@@ -122,6 +122,8 @@ src/presets.js            Ready-made button presets
 src/choices.js            Shared player dropdown choices
 ```
 
+Tests: `npm test`. Layers and where new things go: [`ARCHITECTURE.md`](ARCHITECTURE.md).
+
 ## Releasing a new version
 
 This project uses [`@companion-module/tools`](https://github.com/bitfocus/companion-module-base/wiki/Module-packaging)
@@ -129,3 +131,7 @@ to build a distributable package: `npm run package` produces `pkg/` and
 `generic-mpris-<version>.tgz` in the project root, the file users import via
 **Import module package** in Companion. The whole release, from the version bump
 to the GitHub release, is the list "Release steps" in `RELEASE.md`.
+
+## License
+
+MIT.
